@@ -6,6 +6,7 @@ import { PieceSetPanel } from '../components/problem1/PieceSetPanel'
 import { SolverPanel } from '../components/problem1/SolverPanel'
 import { Button } from '../components/ui/Button'
 import { Icon } from '../components/ui/Icon'
+import { RANDOM_SETS } from '../data/randomSets'
 import type { Problem } from '../data/types'
 import {
   ALGORITHM_INFO,
@@ -148,13 +149,18 @@ export function Problem1Page({ problem }: { problem: Problem }) {
     changeCounts({ ...counts, [tipo]: clamped })
   }
 
+  /**
+   * Set aleatorio “prudente”: sale de una lista precalculada para este tamaño
+   * de tablero en la que los dos algoritmos terminan en pocos segundos.
+   */
   const randomSet = () => {
-    const size = 10 + Math.floor(Math.random() * 7)
-    const next: PieceCounts = { reina: 0, torre: 0, alfil: 0, caballo: 0, rey: 0 }
-    for (let i = 0; i < size; i++) {
-      const { tipo } = PIECE_TYPES[Math.floor(Math.random() * PIECE_TYPES.length)]
-      if (next[tipo] < MAX_PER_TYPE) next[tipo]++
-    }
+    const options = RANDOM_SETS[n] ?? []
+    const current = PIECE_TYPES.map(({ tipo }) => counts[tipo]).join(',')
+    const others = options.filter((set) => set.join(',') !== current)
+    const pool = others.length > 0 ? others : options
+    if (pool.length === 0) return
+    const picked = pool[Math.floor(Math.random() * pool.length)]
+    const next = Object.fromEntries(PIECE_TYPES.map(({ tipo }, i) => [tipo, picked[i]])) as PieceCounts
     changeCounts(next)
   }
 
