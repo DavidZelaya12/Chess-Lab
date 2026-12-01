@@ -1,16 +1,13 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { LabBoard, type LabCell } from '../components/board/LabBoard'
-import { ConfigPanel } from '../components/problem1/ConfigPanel'
-import { Panel, Segmented } from '../components/problem1/Panel'
+import { ModelDialog } from '../components/problem1/ModelDialog'
+import { PieceSetPanel } from '../components/problem1/PieceSetPanel'
 import { SolverPanel } from '../components/problem1/SolverPanel'
-import { VerificationPanel } from '../components/problem1/VerificationPanel'
 import { Button } from '../components/ui/Button'
 import { Icon } from '../components/ui/Icon'
 import type { Problem } from '../data/types'
-import { PIECE_IMAGES } from '../lib/chess'
 import {
-  ALGORITHMS,
   ALGORITHM_INFO,
   DEFAULT_COUNTS,
   EXACT_LIMIT_MS,
@@ -51,6 +48,7 @@ export function Problem1Page({ problem }: { problem: Problem }) {
   const [view, setView] = useState<View>('tablero')
   const [notice, setNotice] = useState('')
   const solver = useIndependentSetSolver()
+  const asideRef = useRef<HTMLElement>(null)
 
   const { n, counts } = config
   const total = totalPieces(counts)
@@ -125,6 +123,12 @@ export function Problem1Page({ problem }: { problem: Problem }) {
     setNotice('')
   }
 
+  const selectBrush = (tipo: TipoPieza) => {
+    setBrush(tipo)
+    setView('tablero')
+    setNotice('')
+  }
+
   const trimManual = (nextCounts: PieceCounts) => {
     setManual((m) => {
       const kept: Record<TipoPieza, number> = { reina: 0, torre: 0, alfil: 0, caballo: 0, rey: 0 }
@@ -168,6 +172,12 @@ export function Problem1Page({ problem }: { problem: Problem }) {
       limiteMs: EXACT_LIMIT_MS,
     })
     setView(mode === 'ambos' ? 'nuestro' : mode)
+    // En escritorio, la barra lateral sube hasta “Resolver” para que se vean los resultados.
+    const aside = asideRef.current
+    const section = aside?.querySelector('#solver-title')?.closest('section')
+    if (aside && section && aside.scrollHeight > aside.clientHeight) {
+      aside.scrollTo({ top: section.getBoundingClientRect().top - aside.getBoundingClientRect().top + aside.scrollTop })
+    }
   }
 
   const copyToBoard = (algorithm: Algorithm) => {
@@ -181,155 +191,129 @@ export function Problem1Page({ problem }: { problem: Problem }) {
   const shownResult = activeView === 'tablero' ? null : results[activeView]
   const best = bestResult(results)
   const optimum = best?.garantizado ? best.piezas : null
+  const k = placements.length
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 md:px-8 md:py-8">
-      <header className="flex flex-col gap-2">
-        <nav aria-label="Ruta de navegación">
-          <ol className="flex flex-wrap items-center gap-x-1.5 text-label-md">
-            <li>
-              <Link to="/retos" className="font-display text-primary hover:underline">
-                Retos
-              </Link>
-            </li>
-            <li aria-hidden="true" className="text-text-muted">
-              /
-            </li>
-            <li className="text-on-surface-variant">Conjunto independiente máximo</li>
-          </ol>
-        </nav>
-        <h1 className="text-headline-lg-mobile text-text-primary sm:text-headline-xl-mobile lg:text-headline-xl">
-          {problem.name}: máximo de piezas sin ataques
-        </h1>
-        <p className="max-w-3xl text-body-lg font-medium text-text-muted">
-          Dado un tablero y un set de piezas, ¿cuántas se pueden colocar sin que ninguna ataque a
-          otra? Compara el algoritmo de la comunidad con el nuestro y prueba tu propia colocación.
-        </p>
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-3 px-4 py-4 md:px-8 lg:h-[calc(100svh-4rem)] lg:min-h-[640px]">
+      <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <div className="flex min-w-0 flex-col gap-0.5 lg:flex-row lg:items-baseline lg:gap-3">
+          <nav aria-label="Ruta de navegación">
+            <ol className="flex flex-wrap items-center gap-x-1.5 text-label-md">
+              <li>
+                <Link to="/retos" className="font-display text-primary hover:underline">
+                  Retos
+                </Link>
+              </li>
+              <li aria-hidden="true" className="text-text-muted">
+                /
+              </li>
+              <li className="text-on-surface-variant">Conjunto independiente máximo</li>
+            </ol>
+          </nav>
+          <h1 className="text-headline-lg-mobile text-text-primary lg:text-headline-md">
+            {problem.name}: máximo de piezas sin ataques
+          </h1>
+        </div>
+        <ModelDialog />
       </header>
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-        {/* Tablero */}
-        <div className="flex min-w-0 flex-col gap-4 rounded-xl bg-surface-card p-3 sm:p-4 md:p-5 lg:sticky lg:top-22 lg:col-span-7">
-          <h2 className="sr-only">Tablero</h2>
-          <Segmented<View>
-            label="Qué mostrar en el tablero"
-            value={activeView}
-            onChange={setView}
-            options={[
-              { value: 'tablero', label: <><Icon name="edit" className="text-[18px]" />Tu tablero</> },
-              ...ALGORITHMS.map((id) => ({
-                value: id,
-                disabled: !results[id],
-                title: results[id] ? undefined : `Ejecuta ${ALGORITHM_INFO[id].name.toLowerCase()} para ver su solución`,
-                label: `${ALGORITHM_INFO[id].name}${results[id] ? ` · ${results[id].colocadas.length}` : ''}`,
-              })),
-            ]}
-          />
+      <div className="flex flex-col gap-4 lg:grid lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,1fr)_360px]">
+        {/* Tablero: lo más grande que permita la ventana */}
+        <section
+          aria-labelledby="board-title"
+          className="flex min-w-0 flex-col gap-2 rounded-xl bg-surface-card p-2 sm:p-3 lg:min-h-0"
+        >
+          <h2 id="board-title" className="sr-only">
+            Tablero
+          </h2>
+          <div className="flex items-center justify-center lg:min-h-0 lg:flex-1 lg:[container-type:size]">
+            <LabBoard
+              n={n}
+              cells={cells}
+              label={
+                activeView === 'tablero'
+                  ? `Tu tablero ${n}×${n}. Pulsa una casilla para colocar o quitar una pieza.`
+                  : `Solución del ${ALGORITHM_INFO[activeView].name.toLowerCase()} en un tablero ${n}×${n}`
+              }
+              onSquareClick={activeView === 'tablero' && !busy ? handleSquare : undefined}
+              className="w-full lg:w-[min(100cqw,100cqh)]"
+            />
+          </div>
 
-          {activeView === 'tablero' && (
-            <div className="flex flex-col gap-2">
-              <p className="flex items-center gap-1.5 text-label-md text-on-surface-variant">
-                <Icon name="touch_app" className="text-[18px] text-primary" />
-                Elige una pieza y pulsa una casilla para colocarla o quitarla.
-              </p>
-              <div role="group" aria-label="Pieza a colocar" className="grid grid-cols-5 gap-1.5">
-                {PIECE_TYPES.map(({ tipo, code, singular }) => {
-                  const left = remaining(tipo)
-                  const active = brush === tipo
-                  return (
-                    <button
-                      key={tipo}
-                      type="button"
-                      aria-pressed={active}
-                      aria-label={`${singular}: quedan ${left}`}
-                      onClick={() => setBrush(tipo)}
-                      className={`relative flex min-h-12 flex-col items-center justify-center rounded-lg border-2 py-1 transition-colors ${
-                        active
-                          ? 'border-primary-container bg-primary-container/20'
-                          : 'border-transparent bg-surface-container hover:bg-surface-card-hover'
-                      } ${left === 0 ? 'opacity-50' : ''}`}
-                    >
-                      <img src={PIECE_IMAGES[code]} alt="" className="size-8 sm:size-9" />
-                      <span className="text-label-sm text-on-surface-variant tabular">×{left}</span>
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-          )}
-
-          <LabBoard
-            n={n}
-            cells={cells}
-            label={
-              activeView === 'tablero'
-                ? `Tu tablero ${n}×${n}. Pulsa una casilla para colocar o quitar una pieza.`
-                : `Solución del ${ALGORITHM_INFO[activeView].name.toLowerCase()} en un tablero ${n}×${n}`
-            }
-            onSquareClick={activeView === 'tablero' && !busy ? handleSquare : undefined}
-          />
-
-          {notice && (
-            <p role="status" className="flex items-start gap-2 rounded-lg bg-surface-container p-3 text-body-sm text-on-surface">
-              <Icon name="info" className="text-[18px] text-primary" />
-              {notice}
-            </p>
-          )}
-
-          {activeView === 'tablero' ? (
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-body-sm text-text-muted">
-                {manual.length} de {total} {total === 1 ? 'pieza colocada' : 'piezas colocadas'}
-              </p>
-              <div className="flex gap-2">
+          {/* Estado: una sola fila bajo el tablero */}
+          <div className="flex min-h-11 flex-wrap items-center justify-between gap-2 px-1">
+            {activeView === 'tablero' ? (
+              <>
+                <BoardStatus
+                  k={k}
+                  total={total}
+                  conflicts={verification.conflictos.map(([a, b]) => `${describe(placements[a])} ↔ ${describe(placements[b])}`)}
+                  optimum={optimum}
+                  brush={PIECE_INFO[brush].singular}
+                />
                 <Button
                   variant="ghost"
                   icon="delete_sweep"
-                  disabled={manual.length === 0 || busy}
+                  disabled={k === 0 || busy}
                   onClick={() => setManual([])}
                   className="min-h-10 px-3 py-1.5"
                 >
                   Vaciar
                 </Button>
-              </div>
-            </div>
-          ) : (
-            shownResult && (
-              <div className="flex flex-col gap-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-body-md text-on-surface">
-                    <strong className="text-text-primary">
-                      {shownResult.colocadas.length} de {total}
-                    </strong>{' '}
-                    piezas · {ALGORITHM_INFO[activeView].name.toLowerCase()}
+              </>
+            ) : (
+              shownResult && (
+                <>
+                  <p className="flex items-center gap-1.5 text-body-sm text-on-surface">
+                    <Icon name="visibility" className="text-[18px] text-primary" />
+                    <span>
+                      Viendo: <strong className="text-text-primary">{ALGORITHM_INFO[activeView].name.toLowerCase()}</strong>{' '}
+                      · {shownResult.colocadas.length} de {total}
+                    </span>
                   </p>
-                  <Button
-                    variant="secondary"
-                    icon="content_copy"
-                    disabled={busy}
-                    onClick={() => copyToBoard(activeView)}
-                    className="min-h-10 px-3 py-1.5"
-                  >
-                    Copiar a mi tablero
-                  </Button>
-                </div>
-                <ul aria-label="Posiciones" className="flex flex-wrap gap-1.5">
-                  {shownResult.colocadas.map((placement) => (
-                    <li
-                      key={placement.pieza}
-                      className="rounded bg-surface-container px-2 py-1 font-mono text-body-sm text-on-surface"
+                  <div className="flex flex-wrap gap-1">
+                    <Button
+                      variant="ghost"
+                      icon="content_copy"
+                      disabled={busy}
+                      onClick={() => copyToBoard(activeView)}
+                      className="min-h-10 px-3 py-1.5"
                     >
-                      {describe(placement)}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )
-          )}
-        </div>
+                      Copiar a mi tablero
+                    </Button>
+                    <Button variant="secondary" icon="edit" onClick={() => setView('tablero')} className="min-h-10 px-3 py-1.5">
+                      Tu tablero
+                    </Button>
+                  </div>
+                </>
+              )
+            )}
+          </div>
 
-        {/* Paneles */}
-        <div className="flex min-w-0 flex-col gap-6 lg:col-span-5">
+          {notice && (
+            <p role="status" className="flex items-start gap-2 rounded-lg bg-surface-container p-2.5 text-body-sm text-on-surface">
+              <Icon name="info" className="text-[18px] text-primary" />
+              {notice}
+            </p>
+          )}
+        </section>
+
+        {/* Barra lateral: set de piezas y resolver, sin pestañas */}
+        <aside ref={asideRef} aria-label="Controles" className="flex min-w-0 flex-col gap-3 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pr-1">
+          <PieceSetPanel
+            n={n}
+            counts={counts}
+            total={total}
+            brush={brush}
+            placed={(tipo) => used[tipo]}
+            disabled={busy}
+            onBrush={selectBrush}
+            onSizeChange={changeSize}
+            onCountChange={changeCount}
+            onRandom={randomSet}
+            onReset={reset}
+          />
+
           <SolverPanel
             total={total}
             status={solver.key === key || solver.status === 'running' ? solver.status : 'idle'}
@@ -337,55 +321,83 @@ export function Problem1Page({ problem }: { problem: Problem }) {
             elapsedMs={solver.elapsedMs}
             graph={solver.key === key ? solver.graph : null}
             results={results}
+            shown={activeView === 'tablero' ? null : activeView}
             onRun={run}
             onCancel={solver.cancel}
             onShow={setView}
           />
-          <VerificationPanel
-            placements={placements}
-            verification={verification}
-            total={total}
-            optimum={optimum}
-            describe={describe}
-          />
-          <ConfigPanel
-            n={n}
-            counts={counts}
-            total={total}
-            placedCount={manual.length}
-            disabled={busy}
-            onSizeChange={changeSize}
-            onCountChange={changeCount}
-            onRandom={randomSet}
-            onReset={reset}
-          />
-          <Panel title="Modelo" titleId="model-title" icon="schema">
-            <ul className="flex flex-col gap-2 text-body-sm text-on-surface-variant">
-              <li>
-                <strong className="text-text-primary">Nodo:</strong> cada par (pieza, casilla), p. ej.
-                “reina 2 en e4”.
-              </li>
-              <li>
-                <strong className="text-text-primary">Arista:</strong> dos nodos no pueden coexistir
-                (misma pieza, misma casilla o una ataca a la otra, en ambas direcciones).
-              </li>
-              <li>
-                <strong className="text-text-primary">Simetría:</strong> entre piezas iguales, la de
-                menor número va en la casilla menor. No cambia el máximo y evita repetir la misma
-                colocación en otro orden.
-              </li>
-              <li>
-                <strong className="text-text-primary">Simplificación:</strong> se ignora la línea de
-                visión; cada pieza ataca todo su patrón aunque haya algo en medio.
-              </li>
-              <li>
-                <strong className="text-text-primary">Solución:</strong> un conjunto independiente del
-                grafo; su tamaño es el número de piezas colocadas.
-              </li>
-            </ul>
-          </Panel>
-        </div>
+
+          {shownResult && activeView !== 'tablero' && (
+            <details className="rounded-xl bg-surface-card p-3 text-body-sm">
+              <summary className="cursor-pointer font-display text-label-lg text-text-primary">
+                Posiciones de la solución
+              </summary>
+              <ul aria-label="Posiciones" className="mt-2 flex flex-wrap gap-1.5">
+                {shownResult.colocadas.map((placement) => (
+                  <li key={placement.pieza} className="rounded bg-surface-container px-2 py-1 font-mono text-on-surface">
+                    {describe(placement)}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </aside>
       </div>
     </div>
+  )
+}
+
+function BoardStatus({
+  k,
+  total,
+  conflicts,
+  optimum,
+  brush,
+}: {
+  k: number
+  total: number
+  /** Pares en conflicto, ya descritos (“Reina 1 (a8) ↔ Reina 2 (b7)”). */
+  conflicts: string[]
+  optimum: number | null
+  brush: string
+}) {
+  if (k === 0) {
+    return (
+      <p className="flex items-center gap-1.5 text-body-sm text-text-muted">
+        <Icon name="touch_app" className="text-[18px] text-primary" />
+        Pulsa una casilla para colocar: {brush.toLowerCase()}.
+      </p>
+    )
+  }
+  if (conflicts.length > 0) {
+    const [first, ...rest] = conflicts
+    return (
+      <p
+        role="status"
+        title={conflicts.join(', ')}
+        className="flex min-w-0 flex-wrap items-center gap-x-1.5 text-body-sm text-on-surface"
+      >
+        <Icon name="error" filled className="text-[18px] text-error" />
+        <strong className="text-error">
+          {conflicts.length} {conflicts.length === 1 ? 'conflicto' : 'conflictos'}:
+        </strong>
+        <span>
+          {first}
+          {rest.length > 0 && ` y ${rest.length} más`}
+        </span>
+      </p>
+    )
+  }
+  return (
+    <p role="status" className="flex items-center gap-1.5 text-body-sm text-on-surface">
+      <Icon name="check_circle" filled className="text-[18px] text-primary" />
+      {k} de {total} colocadas, sin ataques
+      {optimum !== null &&
+        (k === optimum ? (
+          <strong className="text-primary">· óptimo</strong>
+        ) : (
+          <span className="text-text-muted">· el óptimo es {optimum}</span>
+        ))}
+    </p>
   )
 }

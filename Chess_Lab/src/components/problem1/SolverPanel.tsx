@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import {
   ALGORITHMS,
   ALGORITHM_INFO,
@@ -13,7 +12,6 @@ import type { SolverStatus } from '../../lib/useIndependentSetSolver'
 import { cn } from '../../lib/cn'
 import { Button } from '../ui/Button'
 import { Icon } from '../ui/Icon'
-import { Panel } from './Panel'
 
 type SolverPanelProps = {
   total: number
@@ -22,11 +20,14 @@ type SolverPanelProps = {
   elapsedMs: number
   graph: GraphStats | null
   results: Partial<Record<Algorithm, Resultado>>
+  /** Solución que se ve en el tablero (o null si se ve el del usuario). */
+  shown: Algorithm | null
   onRun: (mode: SolveMode) => void
   onCancel: () => void
   onShow: (algorithm: Algorithm) => void
 }
 
+/** Ejecución y comparación en formato compacto: una fila por algoritmo. */
 export function SolverPanel({
   total,
   status,
@@ -34,6 +35,7 @@ export function SolverPanel({
   elapsedMs,
   graph,
   results,
+  shown,
   onRun,
   onCancel,
   onShow,
@@ -42,32 +44,39 @@ export function SolverPanel({
   const { comunidad, nuestro } = results
 
   return (
-    <Panel title="Resolver" titleId="solver-title" icon="memory">
+    <section aria-labelledby="solver-title" className="flex flex-col gap-3 rounded-xl bg-surface-card p-3">
+      <div className="flex items-center justify-between gap-2">
+        <h2 id="solver-title" className="font-display text-label-lg text-text-primary">
+          Resolver
+        </h2>
+        {graph && (
+          <span
+            className="text-body-sm text-text-muted tabular"
+            title={`Grafo construido en ${formatMs(graph.construccionMs)}`}
+          >
+            {formatInt(graph.nodos)} nodos · {formatInt(graph.aristas)} aristas
+          </span>
+        )}
+      </div>
+
       {busy ? (
-        <div className="flex flex-col gap-3 rounded-lg bg-surface-container p-3 sm:flex-row sm:items-center sm:justify-between">
-          <p role="status" className="flex items-center gap-2 text-body-md text-on-surface">
-            <Icon name="progress_activity" className="text-[22px] text-primary motion-safe:animate-spin" />
-            <span>
-              Calculando{running[0] ? ` ${ALGORITHM_INFO[running[0]].name.toLowerCase()}` : ''}…{' '}
+        <div className="flex items-center justify-between gap-2 rounded-lg bg-surface-container p-2 pl-3">
+          <p role="status" className="flex min-w-0 items-center gap-2 text-body-sm text-on-surface">
+            <Icon name="progress_activity" className="text-[20px] text-primary motion-safe:animate-spin" />
+            <span className="min-w-0">
+              {running[0] ? ALGORITHM_INFO[running[0]].name : 'Calculando'}…{' '}
               <span className="font-mono text-primary tabular">{formatMs(elapsedMs)}</span>
             </span>
           </p>
-          <Button variant="secondary" icon="stop" onClick={onCancel}>
+          <Button variant="secondary" icon="stop" onClick={onCancel} className="min-h-10 shrink-0 px-3 py-1.5">
             Cancelar
           </Button>
         </div>
       ) : (
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-1.5">
           <Button icon="play_arrow" disabled={total === 0} onClick={() => onRun('ambos')} className="w-full">
             Resolver con ambos
           </Button>
-          <div role="group" aria-label="Ejecutar solo un algoritmo" className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-2">
-            {ALGORITHMS.map((id) => (
-              <Button key={id} variant="secondary" disabled={total === 0} onClick={() => onRun(id)} className="px-3">
-                {ALGORITHM_INFO[id].name}
-              </Button>
-            ))}
-          </div>
           {status === 'cancelled' && (
             <p role="status" className="text-body-sm text-text-muted">
               Cálculo cancelado.
@@ -81,64 +90,70 @@ export function SolverPanel({
         </div>
       )}
 
-      {graph && (
-        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-body-sm text-text-muted">
-          <Icon name="hub" className="text-[18px] text-primary" />
-          Grafo de conflictos:
-          <span className="text-on-surface tabular">{formatInt(graph.nodos)} nodos</span>·
-          <span className="text-on-surface tabular">{formatInt(graph.aristas)} aristas</span>·
-          <span className="tabular">{formatMs(graph.construccionMs)}</span>
-        </p>
-      )}
-
-      <ul className="flex flex-col gap-2">
+      <ul className="flex flex-col gap-1.5">
         {ALGORITHMS.map((id) => {
           const info = ALGORITHM_INFO[id]
           const result = results[id]
           const pending = running.includes(id)
+          const active = shown === id
           return (
-            <li key={id} className="flex flex-col gap-2 rounded-lg bg-surface-container p-3">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="font-display text-label-lg text-text-primary">{info.name}</p>
-                  <p className="text-body-sm text-text-muted">{info.detail}</p>
-                </div>
-                {result && (
+            <li
+              key={id}
+              className={cn(
+                'flex flex-col gap-1 rounded-lg border-2 p-2.5',
+                active ? 'border-primary-container bg-primary-container/10' : 'border-transparent bg-surface-container',
+              )}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p className="min-w-0 truncate font-display text-label-lg text-text-primary" title={info.detail}>
+                  {info.name}
+                </p>
+                {result ? (
                   <button
                     type="button"
+                    aria-pressed={active}
                     onClick={() => onShow(id)}
-                    aria-label={`Ver la solución: ${info.name.toLowerCase()}`}
                     className="flex min-h-9 shrink-0 items-center gap-1 rounded-md px-2 text-label-md text-primary hover:bg-surface-card-hover"
                   >
                     <Icon name="visibility" className="text-[18px]" />
-                    Ver
+                    {active ? 'En el tablero' : 'Ver'}
                   </button>
+                ) : (
+                  !busy && (
+                    <button
+                      type="button"
+                      disabled={total === 0}
+                      onClick={() => onRun(id)}
+                      className="flex min-h-9 shrink-0 items-center gap-1 rounded-md px-2 text-label-md text-on-surface-variant hover:bg-surface-card-hover hover:text-text-primary disabled:opacity-40"
+                    >
+                      <Icon name="play_arrow" className="text-[18px]" />
+                      Solo este
+                    </button>
+                  )
                 )}
               </div>
               {result ? (
-                <dl className="grid grid-cols-3 gap-2">
-                  <Metric label="Piezas">
-                    {result.colocadas.length}
-                    <span className="text-body-sm text-text-muted">/{total}</span>
-                  </Metric>
-                  <Metric label="Tiempo">{formatMs(result.tiempoMs)}</Metric>
-                  <Metric label="Llamadas">
-                    <span title={formatInt(result.pasos)}>{formatCount(result.pasos)}</span>
-                  </Metric>
-                </dl>
+                <p className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-body-sm text-text-muted tabular">
+                  <span>
+                    <strong className="font-display text-headline-sm text-text-primary">
+                      {result.colocadas.length}
+                    </strong>
+                    /{total} piezas
+                  </span>
+                  <span>
+                    <strong className="text-on-surface">{formatMs(result.tiempoMs)}</strong>
+                  </span>
+                  <span title={`${formatInt(result.pasos)} llamadas`}>{formatCount(result.pasos)} llamadas</span>
+                </p>
               ) : (
                 <p className="text-body-sm text-text-muted">
-                  {pending
-                    ? running[0] === id
-                      ? 'Calculando…'
-                      : 'En cola…'
-                    : 'Sin ejecutar con esta configuración.'}
+                  {pending ? (running[0] === id ? 'Calculando…' : 'En cola…') : info.detail}
                 </p>
               )}
               {result && !result.completo && (
                 <p className="flex items-start gap-1.5 text-body-sm text-error">
                   <Icon name="timer_off" className="text-[16px]" />
-                  Se detuvo a los {EXACT_LIMIT_MS / 1000} s: es la mejor solución encontrada, no se garantiza el óptimo.
+                  Se detuvo a los {EXACT_LIMIT_MS / 1000} s: mejor solución encontrada, sin garantía de óptimo.
                 </p>
               )}
             </li>
@@ -147,7 +162,7 @@ export function SolverPanel({
       </ul>
 
       {comunidad && nuestro && <Comparison comunidad={comunidad} nuestro={nuestro} />}
-    </Panel>
+    </section>
   )
 }
 
@@ -164,39 +179,26 @@ function Comparison({ comunidad, nuestro }: { comunidad: Resultado; nuestro: Res
 
   let verdict: string
   if (both) {
-    verdict = theirs === ours ? `Coinciden: ambos colocan ${ours} piezas.` : `No coinciden (${theirs} contra ${ours}).`
+    verdict = theirs === ours ? `Coinciden: ${ours} piezas.` : `No coinciden (${theirs} contra ${ours}).`
   } else if (ours !== theirs) {
-    verdict = `Uno no terminó: el nuestro coloca ${ours} y el de la comunidad ${theirs}.`
+    verdict = `Uno no terminó (nuestro ${ours}, comunidad ${theirs}).`
   } else {
-    verdict = `Ambos llegan a ${ours} piezas, pero uno no terminó.`
+    verdict = `Ambos llegan a ${ours}, pero uno no terminó.`
   }
 
   return (
-    <div className="flex items-center justify-between gap-3 rounded-lg border-l-4 border-primary-container bg-surface-container-lowest p-3">
+    <div className="flex items-center justify-between gap-3 rounded-lg border-l-4 border-primary-container bg-surface-container-lowest p-2.5">
       <div className="min-w-0">
         <p className="font-display text-label-lg text-text-primary">Comunidad vs. nuestro</p>
-        <p className={cn('text-body-sm', both && theirs !== ours ? 'text-error' : 'text-text-muted')}>
-          {verdict}
-        </p>
+        <p className={cn('text-body-sm', both && theirs !== ours ? 'text-error' : 'text-text-muted')}>{verdict}</p>
       </div>
       <p className="shrink-0 text-right">
         <span className="block font-display text-headline-md text-text-primary tabular">
           {lowerBound ? '≥ ' : ''}
           {factor >= 10 ? formatInt(Math.round(factor)) : formatRatio(factor)}×
         </span>
-        <span className="text-body-sm text-text-muted">
-          {faster ? 'más rápido el nuestro' : 'más rápido el de la comunidad'}
-        </span>
+        <span className="text-body-sm text-text-muted">{faster ? 'más rápido el nuestro' : 'más rápido el de la comunidad'}</span>
       </p>
-    </div>
-  )
-}
-
-function Metric({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex min-w-0 flex-col gap-0.5">
-      <dt className="text-label-sm uppercase text-text-muted">{label}</dt>
-      <dd className="truncate font-display text-label-lg text-text-primary tabular min-[360px]:text-headline-sm">{children}</dd>
     </div>
   )
 }
