@@ -37,15 +37,28 @@ export type PieceEntry = {
   reach: string
   notes: [PieceNote, PieceNote]
   specialRule?: string
+  board: MiniBoardSpec
   /** Términos extra para la búsqueda. */
   keywords: string[]
 }
+
+export type RuleParagraph = { label?: string; text: string }
 
 export type RuleEntry = {
   id: string
   title: string
   summary: string
-  paragraphs: string[]
+  paragraphs: RuleParagraph[]
   bullets?: string[]
   engineNote: { label: string; text: string; code?: string }
+  keywords: string[]
+}
+
+/** Movimiento en la mini pizarra 5×5: fila y columna (0–4). */
+export type MiniSquare = [row: number, col: number]
+
+export type MiniBoardSpec = {
+  piece: MiniSquare
+  moves: MiniSquare[]
+  captures?: MiniSquare[]
 }

@@ -7,14 +7,23 @@ import { AppHeader } from './AppHeader'
 function ScrollManager() {
   const { pathname, hash } = useLocation()
   useEffect(() => {
-    if (hash) {
+    if (!hash) {
+      window.scrollTo(0, 0)
+      return
+    }
+    // Las páginas son lazy: reintenta unos frames hasta que exista el ancla.
+    let frame = 0
+    let attempts = 0
+    const seek = () => {
       const target = document.getElementById(hash.slice(1))
       if (target) {
         target.scrollIntoView()
-        return
+      } else if (attempts++ < 60) {
+        frame = requestAnimationFrame(seek)
       }
     }
-    window.scrollTo(0, 0)
+    seek()
+    return () => cancelAnimationFrame(frame)
   }, [pathname, hash])
   return null
 }
