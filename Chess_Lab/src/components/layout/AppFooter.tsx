@@ -5,8 +5,8 @@ const YEAR = 2026
 export function AppFooter() {
   return (
     <footer className="border-t border-surface-card bg-surface-container-lowest">
-      <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-6 px-4 py-8 text-center md:flex-row md:px-8 md:text-left">
-        <div className="flex flex-col items-center gap-1 md:items-start">
+      <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-6 px-4 py-8 text-center md:px-8 lg:flex-row lg:text-left">
+        <div className="flex flex-col items-center gap-1 lg:items-start">
           <span className="font-display text-headline-sm tracking-tight text-text-primary">
             Chess Algorithm Lab
           </span>
@@ -25,7 +25,7 @@ export function AppFooter() {
             Reglas especiales
           </Link>
         </nav>
-        <div className="flex flex-col items-center gap-1 md:items-end">
+        <div className="flex flex-col items-center gap-1 lg:items-end">
           <span className="text-label-md text-secondary">
             CS 4820: Análisis de algoritmos y complejidad computacional
           </span>
