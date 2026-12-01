@@ -146,10 +146,6 @@ export function AppHeader() {
         </div>
 
         <div className="flex shrink-0 items-center gap-3">
-          <p className="hidden items-center rounded-lg bg-surface-container px-4 py-1.5 text-label-sm uppercase lg:flex">
-            <span className="mr-1 text-text-muted">Motor:</span>
-            <span className="text-primary">En definición</span>
-          </p>
           <button
             type="button"
             className="flex size-11 items-center justify-center rounded-lg text-on-surface hover:bg-surface-card-hover md:hidden"
@@ -224,10 +220,6 @@ export function AppHeader() {
             </NavLink>
           </li>
         </ul>
-        <p className="mt-3 flex items-center rounded-lg bg-surface-container px-4 py-2 text-label-sm uppercase">
-          <span className="mr-1 text-text-muted">Motor:</span>
-          <span className="text-primary">En definición</span>
-        </p>
       </nav>
     </header>
   )
