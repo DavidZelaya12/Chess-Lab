@@ -5,11 +5,12 @@ export const PROBLEMS: Problem[] = [
     id: 1,
     name: 'Problema 1',
     module: 'Módulo 01',
-    track: 'Equipo · Plantilla',
+    track: 'Conjunto independiente máximo',
     status: 'draft',
-    workspaceType: 'Plantilla de trabajo',
+    workspaceType: 'Tablero de 4×4 a 10×10',
     summary:
-      'Plantilla de trabajo interactiva lista para implementación y visualización.',
+      '¿Cuántas piezas de un set mezclado caben en el tablero sin que ninguna ataque a otra? Compara el algoritmo de la comunidad con el nuestro.',
+    algorithm: 'Comunidad (MCQ) vs. nuestro backtracking',
   },
   {
     id: 2,

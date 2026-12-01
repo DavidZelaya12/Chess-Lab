@@ -21,7 +21,7 @@ export function ChallengesPage() {
           <StatGroup
             stats={[
               { label: 'Retos', value: '3' },
-              { label: 'Estado', value: 'Boceto', highlight: true },
+              { label: 'Disponibles', value: `${PROBLEMS.filter((p) => p.algorithm).length} de 3`, highlight: true },
               { label: 'Casillas', value: '64' },
             ]}
           />
@@ -48,8 +48,8 @@ export function ChallengesPage() {
                       <h3 className="font-display text-headline-md text-text-primary">
                         {problem.name}
                       </h3>
-                      <Badge tone="dark" dot>
-                        Boceto
+                      <Badge tone={problem.algorithm ? 'primary' : 'dark'} dot={!problem.algorithm} icon={problem.algorithm ? 'check_circle' : undefined}>
+                        {problem.algorithm ? 'Disponible' : 'Boceto'}
                       </Badge>
                     </div>
                     <p className="text-label-md uppercase tracking-wider text-primary">
@@ -68,10 +68,10 @@ export function ChallengesPage() {
                     <p className="font-display text-label-lg text-text-primary">
                       Nombre del algoritmo
                     </p>
-                    <p className="text-body-sm text-text-muted">En definición</p>
+                    <p className="text-body-sm text-text-muted">{problem.algorithm ?? 'En definición'}</p>
                     <p className="mt-1 flex items-center gap-1 text-body-sm text-on-surface-variant">
                       <Icon name="grid_on" className="text-[16px] text-primary" />
-                      Tablero 8×8 • {problem.workspaceType}
+                      {problem.algorithm ? problem.workspaceType : `Tablero 8×8 • ${problem.workspaceType}`}
                     </p>
                   </div>
                 </div>

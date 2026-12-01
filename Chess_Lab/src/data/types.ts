@@ -13,6 +13,8 @@ export type Problem = {
   status: ProblemStatus
   workspaceType: string
   summary: string
+  /** Algoritmos implementados; si falta, el reto sigue en boceto. */
+  algorithm?: string
 }
 
 export type PieceCategory = 'royal' | 'major' | 'minor' | 'pawn'
