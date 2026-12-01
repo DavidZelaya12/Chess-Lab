@@ -49,7 +49,6 @@ export function HelpPage() {
         piece.name,
         piece.englishName,
         piece.tagline,
-        piece.vectorTitle,
         ...piece.notes.flatMap((note) => [note.title, note.body]),
         ...piece.keywords,
       ),
@@ -70,7 +69,7 @@ export function HelpPage() {
         eyebrow="Manual de consulta • Reglas FIDE"
         eyebrowIcon="menu_book"
         title="Reglas y diccionario de piezas"
-        description="Guía de piezas, vectores de movimiento, casos especiales, valores tácticos y reglamento oficial del ajedrez tradicional."
+        description="Guía de piezas, movimientos, casos especiales, valores tácticos y reglamento oficial del ajedrez tradicional."
         aside={
           <StatGroup
             stats={[

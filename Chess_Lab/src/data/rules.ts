@@ -15,11 +15,6 @@ export const RULES: RuleEntry[] = [
         text: 'La casilla de captura al paso (p. ej. e3 o d6) se guarda en el estado del motor y caduca en el siguiente semimovimiento (ply).',
       },
     ],
-    engineNote: {
-      label: 'Representación en bitboard',
-      code: 'ep_targets = (pawns >> 8) & empty_squares',
-      text: 'Si la captura no se hace de inmediato, el indicador vuelve a 0.',
-    },
     keywords: ['en passant', 'al paso', 'peón', 'pawn', 'fen', 'bitboard'],
   },
   {
@@ -37,11 +32,6 @@ export const RULES: RuleEntry[] = [
       'Todas las casillas entre ellos deben estar desocupadas.',
       'El rey no puede estar en jaque, ni cruzar una casilla atacada, ni quedar en jaque tras el movimiento.',
     ],
-    engineNote: {
-      label: 'Derechos de enroque',
-      code: 'KQkq',
-      text: 'En FEN se registran con 4 bits. Se pierden para siempre si el rey se mueve o si la torre de esa esquina se mueve o es capturada.',
-    },
     keywords: ['enroque', 'castling', 'o-o', 'o-o-o', 'rey', 'torre', 'king', 'rook'],
   },
   {
@@ -63,11 +53,6 @@ export const RULES: RuleEntry[] = [
         text: 'El jugador al que le toca mover no tiene jugadas legales, pero su rey no está en jaque. El resultado oficial es tablas inmediatas (½ – ½).',
       },
     ],
-    engineNote: {
-      label: 'Evaluación terminal en minimax',
-      code: 'legal_moves == 0 → in_check ? −100 000 : 0.0',
-      text: 'Sin jugadas legales: si hay jaque es mate; si no, tablas por ahogado.',
-    },
     keywords: ['jaque', 'mate', 'checkmate', 'ahogado', 'stalemate', 'tablas', 'minimax'],
   },
   {
@@ -89,11 +74,6 @@ export const RULES: RuleEntry[] = [
         text: 'Rey contra rey; rey y alfil contra rey; rey y caballo contra rey; rey y alfil contra rey y alfil del mismo color.',
       },
     ],
-    engineNote: {
-      label: 'Detección por hash',
-      code: 'if hash_count[key] >= 3 → draw',
-      text: 'Los motores calculan una clave Zobrist de 64 bits por posición y cuentan las repeticiones en una tabla de historial.',
-    },
     keywords: ['50 jugadas', 'repetición', 'tablas', 'zobrist', 'hash', 'material insuficiente'],
   },
 ]

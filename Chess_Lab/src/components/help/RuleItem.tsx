@@ -68,18 +68,6 @@ export function RuleItem({ rule, number, open, onToggle }: RuleItemProps) {
               ))}
             </ul>
           )}
-          <div className="flex flex-col gap-2 rounded-lg border-l-4 border-primary-container bg-surface-card p-3">
-            <p className="flex items-center gap-1.5 font-display text-label-md uppercase tracking-wider text-primary">
-              <Icon name="memory" className="text-[16px]" />
-              {rule.engineNote.label}
-            </p>
-            {rule.engineNote.code && (
-              <code className="scrollbar-none overflow-x-auto whitespace-nowrap rounded bg-surface-container-lowest px-2 py-1 font-mono text-body-sm text-on-surface">
-                {rule.engineNote.code}
-              </code>
-            )}
-            <p className="text-body-sm">{rule.engineNote.text}</p>
-          </div>
         </div>
       </div>
     </li>

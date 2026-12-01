@@ -3,7 +3,6 @@ import { ButtonLink } from '../components/ui/Button'
 import {
   HERO_ACTIVE_SQUARE,
   HERO_DOTS,
-  HERO_ENGINE,
   HERO_FEN,
   HERO_STATS,
 } from '../data/landing'
@@ -28,7 +27,6 @@ export function HomePage() {
             <span className="font-display uppercase tracking-wider text-primary">
               Sandbox algorítmico
             </span>
-            <span className="text-text-muted">/ Complejidad NP-difícil</span>
           </p>
 
           <div className="flex flex-col gap-3">
@@ -71,33 +69,7 @@ export function HomePage() {
         </div>
 
         <div className="flex min-w-0 justify-center lg:col-span-6 lg:justify-end">
-          <figure className="flex w-full max-w-[560px] flex-col gap-2">
-            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg bg-surface-card px-4 py-2.5">
-              <div className="flex items-center gap-2">
-                <span className="rounded bg-primary-container px-2 py-0.5 text-label-sm text-on-primary tabular">
-                  {HERO_ENGINE.evaluation}
-                </span>
-                <span className="font-display text-label-md text-text-primary">
-                  {HERO_ENGINE.evaluationLabel}
-                </span>
-              </div>
-              <dl className="flex items-center gap-3 text-body-sm text-text-muted">
-                <div className="flex gap-1">
-                  <dt>Profundidad:</dt>
-                  <dd className="font-bold text-on-surface tabular">
-                    {HERO_ENGINE.depth}
-                  </dd>
-                </div>
-                <span aria-hidden="true">•</span>
-                <div className="flex gap-1">
-                  <dt>Nodos:</dt>
-                  <dd className="font-bold text-on-surface tabular">
-                    {HERO_ENGINE.nodes}
-                  </dd>
-                </div>
-              </dl>
-            </div>
-
+          <div className="w-full max-w-[560px]">
             <ChessBoard
               label="Tablero de demostración: caballo blanco en d4 con sus ocho saltos posibles"
               position={heroPosition}
@@ -105,19 +77,7 @@ export function HomePage() {
               dots={HERO_DOTS}
             />
 
-            <figcaption className="flex flex-col gap-1 px-1 text-label-sm sm:flex-row sm:items-center sm:justify-between sm:gap-4 lg:flex-col lg:items-start xl:flex-row xl:items-center">
-              <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap text-on-surface-variant">
-                <span
-                  aria-hidden="true"
-                  className="size-2 rounded-full bg-primary-container"
-                />
-                Solucionador activo: {HERO_ENGINE.solver}
-              </span>
-              <code className="scrollbar-none overflow-x-auto whitespace-nowrap font-mono text-primary">
-                FEN: {HERO_FEN}
-              </code>
-            </figcaption>
-          </figure>
+          </div>
         </div>
       </div>
     </section>

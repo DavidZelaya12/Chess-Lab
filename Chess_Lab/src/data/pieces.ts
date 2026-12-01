@@ -49,8 +49,6 @@ export const PIECES: PieceEntry[] = [
     value: '∞ / Condición de victoria',
     category: 'royal',
     tagline: 'K • Monarca',
-    vectorTitle: 'Métrica de Chebyshev',
-    vectorFormula: 'max(|Δx|, |Δy|) = 1',
     reach:
       'Alcance: 8 casillas contiguas. Nunca puede quedar junto al rey rival ni entrar en jaque.',
     notes: [
@@ -74,8 +72,6 @@ export const PIECES: PieceEntry[] = [
     value: '9 puntos',
     category: 'major',
     tagline: 'Q • Máxima movilidad',
-    vectorTitle: 'Unión ortogonal + diagonal',
-    vectorFormula: 'Δx=0 ∨ Δy=0 ∨ |Δx|=|Δy|',
     reach:
       'Controla hasta 27 casillas a la vez desde el centro de un tablero 8×8.',
     notes: [
@@ -99,8 +95,6 @@ export const PIECES: PieceEntry[] = [
     value: '5 puntos',
     category: 'major',
     tagline: 'R • Pieza pesada',
-    vectorTitle: 'Vectores ortogonales',
-    vectorFormula: 'Δx = 0 ∨ Δy = 0',
     reach:
       'Exactamente 14 casillas accesibles en un tablero vacío, sin importar su coordenada.',
     notes: [
@@ -124,8 +118,6 @@ export const PIECES: PieceEntry[] = [
     value: '3 puntos',
     category: 'minor',
     tagline: 'B • Pieza menor',
-    vectorTitle: 'Vectores diagonales',
-    vectorFormula: '|Δx| = |Δy| > 0',
     reach:
       'Restricción de color estricta: un alfil solo recorre las 32 casillas de su color.',
     notes: [
@@ -150,8 +142,6 @@ export const PIECES: PieceEntry[] = [
     value: '3 puntos',
     category: 'minor',
     tagline: 'N • Movimiento discreto',
-    vectorTitle: 'Salto en “L”',
-    vectorFormula: '{Δx, Δy} = {±1, ±2}',
     reach:
       '¡La única pieza que puede saltar por encima de otras! Cambia de color de casilla en cada salto.',
     notes: [
@@ -175,8 +165,6 @@ export const PIECES: PieceEntry[] = [
     value: '1 punto',
     category: 'pawn',
     tagline: 'P • Alma del ajedrez',
-    vectorTitle: 'Avance ortogonal / captura diagonal',
-    vectorFormula: 'Paso: (y+1, x) • Captura: (y+1, x±1)',
     reach:
       'La única pieza que avanza de forma distinta a como captura, y nunca retrocede.',
     notes: [

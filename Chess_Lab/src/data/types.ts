@@ -11,12 +11,8 @@ export type Problem = {
   /** Contexto corto bajo el breadcrumb. */
   track: string
   status: ProblemStatus
-  statusLabel: string
   workspaceType: string
   summary: string
-  definitionPlaceholder: string
-  /** Secciones reservadas de la card “Definición del problema”. */
-  definitionSlots: { title: string; hint: string }[]
 }
 
 export type PieceCategory = 'royal' | 'major' | 'minor' | 'pawn'
@@ -32,8 +28,6 @@ export type PieceEntry = {
   value: string
   category: PieceCategory
   tagline: string
-  vectorTitle: string
-  vectorFormula: string
   reach: string
   notes: [PieceNote, PieceNote]
   specialRule?: string
@@ -50,7 +44,6 @@ export type RuleEntry = {
   summary: string
   paragraphs: RuleParagraph[]
   bullets?: string[]
-  engineNote: { label: string; text: string; code?: string }
   keywords: string[]
 }
 

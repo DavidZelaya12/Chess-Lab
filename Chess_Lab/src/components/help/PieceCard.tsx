@@ -50,15 +50,7 @@ export function PieceCard({ piece }: { piece: PieceEntry }) {
           pieceImage={image}
           className="mx-auto w-full max-w-[9rem]"
         />
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <p className="font-display text-label-lg text-text-primary">
-            {piece.vectorTitle}:
-          </p>
-          <code className="rounded bg-surface-container-lowest px-2 py-1 font-mono text-body-sm text-on-surface [overflow-wrap:anywhere]">
-            {piece.vectorFormula}
-          </code>
-          <p className="text-body-sm text-on-surface-variant">{piece.reach}</p>
-        </div>
+        <p className="min-w-0 self-center text-body-sm text-on-surface-variant">{piece.reach}</p>
       </div>
 
       <ul className="flex flex-1 flex-col gap-2">
