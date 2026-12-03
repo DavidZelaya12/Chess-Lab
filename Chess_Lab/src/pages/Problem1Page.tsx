@@ -4,11 +4,13 @@ import { LabBoard, type LabCell } from '../components/board/LabBoard'
 import { ModelDialog } from '../components/problem1/ModelDialog'
 import { PieceSetPanel } from '../components/problem1/PieceSetPanel'
 import { SolverPanel } from '../components/problem1/SolverPanel'
+import { TracePanel } from '../components/problem1/TracePanel'
 import { Button } from '../components/ui/Button'
 import { Icon } from '../components/ui/Icon'
 import { RANDOM_SETS } from '../data/randomSets'
 import type { Problem } from '../data/types'
 import { attackersBySquare, directedAttacks } from '../lib/attacks'
+import type { TraceFrame } from '../lib/backtrackingTrace'
 import {
   ALGORITHM_INFO,
   DEFAULT_COUNTS,
@@ -37,9 +39,11 @@ import {
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 import { useIndependentSetSolver } from '../lib/useIndependentSetSolver'
 import { useSessionState } from '../lib/useSessionState'
+import { useTracePlayer } from '../lib/useTracePlayer'
 
 type Config = { n: number; counts: PieceCounts }
-type View = 'tablero' | Algorithm
+/** 'paso': el paso a paso de nuestro algoritmo ocupa el tablero. */
+type View = 'tablero' | Algorithm | 'paso'
 
 const DEFAULT_CONFIG: Config = { n: 8, counts: DEFAULT_COUNTS }
 
@@ -53,6 +57,7 @@ export function Problem1Page({ problem }: { problem: Problem }) {
   const [notice, setNotice] = useState('')
   const [hover, setHover] = useState<number | null>(null)
   const solver = useIndependentSetSolver()
+  const trace = useTracePlayer()
   const asideRef = useRef<HTMLElement>(null)
 
   const { n, counts } = config
@@ -63,7 +68,11 @@ export function Problem1Page({ problem }: { problem: Problem }) {
   // Los resultados solo valen para la configuración con la que se calcularon.
   const key = configKey(n, counts)
   const results = solver.key === key ? solver.results : {}
-  const activeView: View = view !== 'tablero' && results[view] ? view : 'tablero'
+  const tracing = trace.state.key === key && trace.state.grafo !== null
+  const activeView: View =
+    view === 'paso' ? (tracing ? 'paso' : 'tablero') : view !== 'tablero' && results[view] ? view : 'tablero'
+  const traceFrame = activeView === 'paso' ? trace.frame : null
+  const traceNodes = trace.state.grafo?.nodos ?? []
 
   // Colocación manual → piezas numeradas (la 2.ª reina colocada es “Reina 2”).
   const used: Record<TipoPieza, number> = { reina: 0, torre: 0, alfil: 0, caballo: 0, rey: 0 }
@@ -85,7 +94,20 @@ export function Problem1Page({ problem }: { problem: Problem }) {
     `${PIECE_INFO[placement.tipo].singular} ${placement.pieza - firstIndex[placement.tipo] + 1}`
   const describe = (placement: Colocacion) => `${pieceName(placement)} (${nombre_casilla(placement.casilla, n)})`
 
-  const shown = activeView === 'tablero' ? placements : (results[activeView]?.colocadas ?? [])
+  const shown: Colocacion[] =
+    activeView === 'tablero'
+      ? placements
+      : activeView === 'paso'
+        ? // Al terminar se muestra la mejor solución; antes, la rama que se explora.
+          ((traceFrame?.evento.tipo === 'fin' ? traceFrame.mejor : traceFrame?.actual)?.map((v) => traceNodes[v]) ?? [])
+        : (results[activeView]?.colocadas ?? [])
+  // Paso a paso: casilla del último movimiento y casillas posibles de la pieza que se decide.
+  const traceEvent = traceFrame?.evento
+  const traceSquare =
+    traceEvent && (traceEvent.tipo === 'colocar' || traceEvent.tipo === 'quitar')
+      ? traceNodes[traceEvent.nodo].casilla
+      : null
+  const traceCandidates = new Set(traceEvent?.tipo === 'decidir' ? traceEvent.candidatas : [])
   const byCasilla = new Map(shown.map((placement) => [placement.casilla, placement]))
 
   // Vista previa: la pieza seleccionada bajo el cursor y las casillas que atacaría.
@@ -114,13 +136,16 @@ export function Problem1Page({ problem }: { problem: Problem }) {
         ghost && square === ghost.casilla
           ? { piece: PIECE_INFO[brush].code, conflict: placements.some((p) => en_conflicto(ghost, p, n)) }
           : undefined,
-      marker: !ghost
-        ? undefined
-        : previewThreats.has(square)
+      marker: ghost
+        ? previewThreats.has(square)
           ? 'threat'
           : ataca(ghost.tipo, ghost.casilla, square, n)
             ? 'dot'
-            : undefined,
+            : undefined
+        : traceCandidates.has(square) && !placement
+          ? 'dot'
+          : undefined,
+      highlight: square === traceSquare,
       description: [
         nombre_casilla(square, n),
         placement && pieceName(placement).toLowerCase(),
@@ -149,7 +174,14 @@ export function Problem1Page({ problem }: { problem: Problem }) {
     setNotice('')
   }
 
+  /** Cambiar de vista fuera del paso a paso lo termina. */
+  const showView = (next: View) => {
+    if (next !== 'paso') trace.stop()
+    setView(next)
+  }
+
   const changeSize = (next: number) => {
+    trace.stop()
     const remap = (square: number) => remapSquare(square, n, next)
     setConfig((c) => ({ ...c, n: next }))
     setManual((m) =>
@@ -163,7 +195,7 @@ export function Problem1Page({ problem }: { problem: Problem }) {
 
   const selectBrush = (tipo: TipoPieza) => {
     setBrush(tipo)
-    setView('tablero')
+    showView('tablero')
     setNotice('')
   }
 
@@ -175,6 +207,7 @@ export function Problem1Page({ problem }: { problem: Problem }) {
   }
 
   const changeCounts = (nextCounts: PieceCounts) => {
+    trace.stop()
     setConfig((c) => ({ ...c, counts: nextCounts }))
     trimManual(nextCounts)
     setNotice('')
@@ -202,6 +235,7 @@ export function Problem1Page({ problem }: { problem: Problem }) {
   }
 
   const reset = () => {
+    trace.stop()
     setConfig(DEFAULT_CONFIG)
     setManual([])
     setNotice('')
@@ -214,10 +248,15 @@ export function Problem1Page({ problem }: { problem: Problem }) {
       modo: mode,
       limiteMs: EXACT_LIMIT_MS,
     })
-    setView(mode === 'ambos' ? 'nuestro' : mode)
+    showView(mode === 'ambos' ? 'nuestro' : mode)
     // En escritorio, la barra lateral sube hasta “Resolver” para que se vean los resultados.
+    scrollAsideTo('solver-title')
+  }
+
+  /** En escritorio, desplaza la barra lateral hasta la sección con ese título. */
+  const scrollAsideTo = (titleId: string) => {
     const aside = asideRef.current
-    const section = aside?.querySelector('#solver-title')?.closest('section')
+    const section = aside?.querySelector(`#${titleId}`)?.closest('section')
     if (aside && section && aside.scrollHeight > aside.clientHeight) {
       aside.scrollTo({ top: section.getBoundingClientRect().top - aside.getBoundingClientRect().top + aside.scrollTop })
     }
@@ -227,11 +266,11 @@ export function Problem1Page({ problem }: { problem: Problem }) {
     const result = results[algorithm]
     if (!result) return
     setManual(result.colocadas.map(({ tipo, casilla }) => ({ tipo, casilla })))
-    setView('tablero')
+    showView('tablero')
     setNotice('Solución copiada a tu tablero: ya puedes modificarla.')
   }
 
-  const shownResult = activeView === 'tablero' ? null : results[activeView]
+  const shownResult = activeView === 'tablero' || activeView === 'paso' ? null : results[activeView]
   const best = bestResult(results)
   const optimum = best?.garantizado ? best.piezas : null
   const k = placements.length
@@ -276,11 +315,16 @@ export function Problem1Page({ problem }: { problem: Problem }) {
               attacks={attacks}
               viewKey={activeView}
               onHover={setHover}
-              celebrate={activeView === 'tablero' && k > 0 && attacks.length === 0 && k === optimum}
+              celebrate={
+                (activeView === 'tablero' && k > 0 && attacks.length === 0 && k === optimum) ||
+                traceEvent?.tipo === 'fin'
+              }
               label={
                 activeView === 'tablero'
                   ? `Tu tablero ${n}×${n}. Pulsa una casilla para colocar o quitar una pieza.`
-                  : `Solución del ${ALGORITHM_INFO[activeView].name.toLowerCase()} en un tablero ${n}×${n}`
+                  : activeView === 'paso'
+                    ? `Paso a paso de nuestro algoritmo en un tablero ${n}×${n}`
+                    : `Solución del ${ALGORITHM_INFO[activeView].name.toLowerCase()} en un tablero ${n}×${n}`
               }
               onSquareClick={activeView === 'tablero' && !busy ? handleSquare : undefined}
               className="w-full lg:w-[min(100cqw,100cqh)]"
@@ -308,6 +352,13 @@ export function Problem1Page({ problem }: { problem: Problem }) {
                   Vaciar
                 </Button>
               </>
+            ) : activeView === 'paso' ? (
+              traceFrame && (
+                <p role="status" aria-live="polite" className="flex min-w-0 items-center gap-1.5 text-body-sm text-on-surface">
+                  <Icon name={TRACE_ICONS[traceFrame.evento.tipo]} className="text-[18px] text-primary" />
+                  <span className="min-w-0">{describeTrace(traceFrame, traceNodes, pieceName, n)}</span>
+                </p>
+              )
             ) : (
               shownResult && (
                 <>
@@ -328,7 +379,7 @@ export function Problem1Page({ problem }: { problem: Problem }) {
                     >
                       Copiar a mi tablero
                     </Button>
-                    <Button variant="secondary" icon="edit" onClick={() => setView('tablero')} className="min-h-10 px-3 py-1.5">
+                    <Button variant="secondary" icon="edit" onClick={() => showView('tablero')} className="min-h-10 px-3 py-1.5">
                       Tu tablero
                     </Button>
                   </div>
@@ -368,10 +419,30 @@ export function Problem1Page({ problem }: { problem: Problem }) {
             elapsedMs={solver.elapsedMs}
             graph={solver.key === key ? solver.graph : null}
             results={results}
-            shown={activeView === 'tablero' ? null : activeView}
+            shown={activeView === 'tablero' || activeView === 'paso' ? null : activeView}
             onRun={run}
             onCancel={solver.cancel}
-            onShow={setView}
+            onShow={showView}
+          />
+
+          <TracePanel
+            active={activeView === 'paso'}
+            frame={traceFrame}
+            playing={trace.state.playing}
+            done={trace.state.done}
+            canGoBack={trace.canGoBack}
+            speed={trace.speed}
+            disabled={busy || total === 0}
+            onStart={() => {
+              trace.start(key, n, buildPieces(counts))
+              setView('paso')
+              requestAnimationFrame(() => scrollAsideTo('trace-title'))
+            }}
+            onToggle={trace.toggle}
+            onNext={trace.next}
+            onPrevious={trace.previous}
+            onStop={() => showView('tablero')}
+            onSpeed={trace.setSpeed}
           />
 
           {shownResult && activeView !== 'tablero' && (
@@ -392,6 +463,48 @@ export function Problem1Page({ problem }: { problem: Problem }) {
       </div>
     </div>
   )
+}
+
+const TRACE_ICONS: Record<TraceFrame['evento']['tipo'], string> = {
+  decidir: 'help',
+  colocar: 'add_circle',
+  quitar: 'undo',
+  omitir: 'redo',
+  podar: 'content_cut',
+  mejor: 'star',
+  fin: 'flag',
+}
+
+/** Qué está haciendo el algoritmo en este paso, en una frase. */
+function describeTrace(
+  frame: TraceFrame,
+  nodos: Colocacion[],
+  pieceName: (placement: Colocacion) => string,
+  n: number,
+): string {
+  const { evento } = frame
+  const pieza = (index: number) => {
+    const nodo = nodos.find((v) => v.pieza === index)
+    return nodo ? pieceName(nodo) : `pieza ${index + 1}`
+  }
+  switch (evento.tipo) {
+    case 'decidir':
+      return evento.candidatas.length === 0
+        ? `${pieza(evento.pieza)}: no le queda casilla libre, solo puede omitirse.`
+        : `${pieza(evento.pieza)}: ${evento.candidatas.length} ${evento.candidatas.length === 1 ? 'casilla posible' : 'casillas posibles'}.`
+    case 'colocar':
+      return `Coloca ${pieceName(nodos[evento.nodo])} en ${nombre_casilla(nodos[evento.nodo].casilla, n)}.`
+    case 'quitar':
+      return `Retrocede: quita ${pieceName(nodos[evento.nodo])} de ${nombre_casilla(nodos[evento.nodo].casilla, n)}.`
+    case 'omitir':
+      return `Omite ${pieza(evento.pieza)} y sigue con la siguiente.`
+    case 'podar':
+      return `Poda: ${evento.colocadas} colocadas + como mucho ${evento.cota} más ≤ ${evento.mejor} (la mejor). Retrocede.`
+    case 'mejor':
+      return `¡Nueva mejor solución: ${evento.cantidad} piezas!`
+    case 'fin':
+      return `Fin: el óptimo es ${frame.mejor.length} piezas, tras ${frame.pasos.toLocaleString('es-ES')} llamadas.`
+  }
 }
 
 function BoardStatus({
