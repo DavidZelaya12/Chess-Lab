@@ -10,6 +10,12 @@ export type LabCell = {
   conflict?: boolean
   /** Piezas que atacan a la de esta casilla (se muestran en miniatura). */
   attackers?: PieceCode[]
+  /** Pieza fantasma (vista previa): cómo quedaría al colocarla aquí. */
+  ghost?: { piece: PieceCode; conflict: boolean }
+  /** Marca de vista previa: casilla atacada vacía (punto) u ocupada (anillo rojo). */
+  marker?: 'dot' | 'threat'
+  /** Casilla destacada (p. ej. el último movimiento del paso a paso). */
+  highlight?: boolean
   /** Descripción accesible de la casilla (p. ej. “e4, reina 2”). */
   description: string
 }
@@ -28,6 +34,8 @@ type LabBoardProps = {
   viewKey?: string
   /** Se acaba de llegar al óptimo: el tablero brilla una vez. */
   celebrate?: boolean
+  /** Casilla bajo el cursor o con el foco del teclado (no táctil), o null. */
+  onHover?: (square: number | null) => void
   className?: string
 }
 
@@ -92,17 +100,23 @@ export function LabBoard({
   attacks = NO_ATTACKS,
   viewKey = '',
   celebrate = false,
+  onHover,
   className,
 }: LabBoardProps) {
   const interactive = Boolean(onSquareClick)
   const [focus, setFocus] = useState<number | null>(null)
   const boardKey = `${viewKey}-${n}`
   const fx = useBoardFx(cells, attacks, boardKey)
+  const point = (square: number | null, pointerType?: string) => {
+    setFocus(square)
+    // En táctil no hay “pasar por encima”: tocar ya coloca la pieza.
+    onHover?.(pointerType === 'touch' ? null : square)
+  }
   const coordSize = n > 8 ? 'text-[clamp(6px,1.3vw,10px)]' : 'text-[clamp(7px,1.6vw,11px)]'
 
   return (
     <div className={cn('rounded-xl bg-surface-container-high p-1.5 sm:p-2', className)}>
-      <div className="relative rounded" onPointerLeave={() => setFocus(null)}>
+      <div className="relative rounded" onPointerLeave={() => point(null)}>
         {celebrate && (
           <span
             aria-hidden="true"
@@ -112,7 +126,7 @@ export function LabBoard({
         <div
           role="group"
           aria-label={label}
-          onBlur={() => setFocus(null)}
+          onBlur={() => point(null)}
           className="grid aspect-square w-full select-none overflow-hidden rounded"
           style={{
             gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`,
@@ -143,6 +157,7 @@ export function LabBoard({
                     {String.fromCharCode(97 + column)}
                   </span>
                 )}
+                {cell.highlight && <span aria-hidden="true" className="absolute inset-0 bg-board-active/60" />}
                 {cell.conflict && (
                   <span
                     aria-hidden="true"
@@ -171,6 +186,23 @@ export function LabBoard({
                     />
                   </span>
                 )}
+                {cell.marker === 'dot' && !cell.piece && (
+                  <span aria-hidden="true" className="absolute size-[26%] rounded-full bg-black/25" />
+                )}
+                {cell.marker === 'threat' && (
+                  <span aria-hidden="true" className="absolute inset-[4%] rounded-full border-[3px] border-danger/80" />
+                )}
+                {cell.ghost && !cell.piece && (
+                  <img
+                    src={PIECE_IMAGES[cell.ghost.piece]}
+                    alt=""
+                    draggable={false}
+                    className={cn(
+                      'relative size-[84%] opacity-50',
+                      cell.ghost.conflict && 'drop-shadow-[0_0_4px_var(--color-danger)]',
+                    )}
+                  />
+                )}
                 {!cell.piece && fx.leaving.has(square) && (
                   <img
                     src={PIECE_IMAGES[fx.leaving.get(square)!]}
@@ -197,7 +229,7 @@ export function LabBoard({
                   className={squareClass}
                   aria-label={cell.description}
                   role="img"
-                  onPointerEnter={() => setFocus(square)}
+                  onPointerEnter={(event) => point(square, event.pointerType)}
                 >
                   {content}
                 </div>
@@ -210,8 +242,12 @@ export function LabBoard({
                 type="button"
                 aria-label={cell.description}
                 onClick={() => onSquareClick?.(square)}
-                onPointerEnter={() => setFocus(square)}
-                onFocus={() => setFocus(square)}
+                onPointerEnter={(event) => point(square, event.pointerType)}
+                onFocus={(event) => {
+                  // Solo el foco de teclado muestra la vista previa; el del clic o toque no.
+                  if (event.currentTarget.matches(':focus-visible')) point(square)
+                  else setFocus(square)
+                }}
                 className={cn(
                   squareClass,
                   'cursor-pointer transition-[filter] hover:brightness-95 focus-visible:z-10 focus-visible:outline-offset-[-3px]',

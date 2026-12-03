@@ -17,9 +17,11 @@ import {
   MAX_TOTAL,
   PIECE_INFO,
   PIECE_TYPES,
+  ataca,
   bestResult,
   buildPieces,
   configKey,
+  en_conflicto,
   firstIndexByType,
   nombre_casilla,
   remapSquare,
@@ -49,6 +51,7 @@ export function Problem1Page({ problem }: { problem: Problem }) {
   const [brush, setBrush] = useState<TipoPieza>('reina')
   const [view, setView] = useState<View>('tablero')
   const [notice, setNotice] = useState('')
+  const [hover, setHover] = useState<number | null>(null)
   const solver = useIndependentSetSolver()
   const asideRef = useRef<HTMLElement>(null)
 
@@ -84,6 +87,20 @@ export function Problem1Page({ problem }: { problem: Problem }) {
 
   const shown = activeView === 'tablero' ? placements : (results[activeView]?.colocadas ?? [])
   const byCasilla = new Map(shown.map((placement) => [placement.casilla, placement]))
+
+  // Vista previa: la pieza seleccionada bajo el cursor y las casillas que atacaría.
+  const previewSquare =
+    activeView === 'tablero' && !busy && hover !== null && hover < n * n && !byCasilla.has(hover) && remaining(brush) > 0
+      ? hover
+      : null
+  const ghost: Colocacion | null = previewSquare === null ? null : { pieza: -1, tipo: brush, casilla: previewSquare }
+  const previewThreats = new Set(
+    ghost
+      ? placements
+          .filter((p) => ataca(ghost.tipo, ghost.casilla, p.casilla, n) || ataca(p.tipo, p.casilla, ghost.casilla, n))
+          .map((p) => p.casilla)
+      : [],
+  )
   const cells: LabCell[] = Array.from({ length: n * n }, (_, square) => {
     const placement = byCasilla.get(square)
     const conflict = activeView === 'tablero' && conflictSquares.has(square)
@@ -93,6 +110,17 @@ export function Problem1Page({ problem }: { problem: Problem }) {
       piece: placement && PIECE_INFO[placement.tipo].code,
       conflict,
       attackers: attackedBy.map((a) => PIECE_INFO[a.tipo].code),
+      ghost:
+        ghost && square === ghost.casilla
+          ? { piece: PIECE_INFO[brush].code, conflict: placements.some((p) => en_conflicto(ghost, p, n)) }
+          : undefined,
+      marker: !ghost
+        ? undefined
+        : previewThreats.has(square)
+          ? 'threat'
+          : ataca(ghost.tipo, ghost.casilla, square, n)
+            ? 'dot'
+            : undefined,
       description: [
         nombre_casilla(square, n),
         placement && pieceName(placement).toLowerCase(),
@@ -247,6 +275,7 @@ export function Problem1Page({ problem }: { problem: Problem }) {
               cells={cells}
               attacks={attacks}
               viewKey={activeView}
+              onHover={setHover}
               celebrate={activeView === 'tablero' && k > 0 && attacks.length === 0 && k === optimum}
               label={
                 activeView === 'tablero'

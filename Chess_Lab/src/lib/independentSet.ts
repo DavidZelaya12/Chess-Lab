@@ -6,6 +6,8 @@ import type { Resultado, TipoPieza } from '../../../algoritmos/conjunto_independ
 import type { PieceCode } from './chess'
 
 export {
+  ataca,
+  en_conflicto,
   nombre_casilla,
   verificar,
   type Colocacion,
