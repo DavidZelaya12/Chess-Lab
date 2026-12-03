@@ -8,6 +8,7 @@ import { Button } from '../components/ui/Button'
 import { Icon } from '../components/ui/Icon'
 import { RANDOM_SETS } from '../data/randomSets'
 import type { Problem } from '../data/types'
+import { attackersBySquare, directedAttacks } from '../lib/attacks'
 import {
   ALGORITHM_INFO,
   DEFAULT_COUNTS,
@@ -73,22 +74,30 @@ export function Problem1Page({ problem }: { problem: Problem }) {
   const conflictSquares = new Set(
     verification.conflictos.flatMap(([a, b]) => [placements[a].casilla, placements[b].casilla]),
   )
+  // Flechas y miniaturas de atacantes: solo en el tablero del usuario.
+  const attacks = activeView === 'tablero' ? directedAttacks(placements, verification.conflictos, n) : []
+  const attackers = attackersBySquare(placements, attacks)
 
-  const describe = (placement: Colocacion) =>
-    `${PIECE_INFO[placement.tipo].singular} ${placement.pieza - firstIndex[placement.tipo] + 1} (${nombre_casilla(placement.casilla, n)})`
+  const pieceName = (placement: Colocacion) =>
+    `${PIECE_INFO[placement.tipo].singular} ${placement.pieza - firstIndex[placement.tipo] + 1}`
+  const describe = (placement: Colocacion) => `${pieceName(placement)} (${nombre_casilla(placement.casilla, n)})`
 
   const shown = activeView === 'tablero' ? placements : (results[activeView]?.colocadas ?? [])
   const byCasilla = new Map(shown.map((placement) => [placement.casilla, placement]))
   const cells: LabCell[] = Array.from({ length: n * n }, (_, square) => {
     const placement = byCasilla.get(square)
     const conflict = activeView === 'tablero' && conflictSquares.has(square)
+    const attackedBy = attackers.get(square) ?? []
+    const targets = placement ? placements.filter((p) => attackers.get(p.casilla)?.includes(placement)) : []
     return {
       piece: placement && PIECE_INFO[placement.tipo].code,
       conflict,
+      attackers: attackedBy.map((a) => PIECE_INFO[a.tipo].code),
       description: [
         nombre_casilla(square, n),
-        placement && describe(placement).replace(/ \(.*\)$/, '').toLowerCase(),
-        conflict && 'en conflicto',
+        placement && pieceName(placement).toLowerCase(),
+        attackedBy.length > 0 && `atacada por ${attackedBy.map((a) => pieceName(a).toLowerCase()).join(', ')}`,
+        targets.length > 0 && `ataca a ${targets.map((t) => pieceName(t).toLowerCase()).join(', ')}`,
       ]
         .filter(Boolean)
         .join(', '),
@@ -236,6 +245,7 @@ export function Problem1Page({ problem }: { problem: Problem }) {
             <LabBoard
               n={n}
               cells={cells}
+              attacks={attacks}
               label={
                 activeView === 'tablero'
                   ? `Tu tablero ${n}×${n}. Pulsa una casilla para colocar o quitar una pieza.`
