@@ -14,11 +14,27 @@ export type Attack = {
   tipo: TipoPieza
   /** Las dos piezas se atacan entre sí: flecha con punta en ambos extremos. */
   mutual: boolean
+  /**
+   * Casillas ocupadas que la flecha cruza. El modelo ignora la línea de visión,
+   * así que el ataque cuenta igual; solo cambia cómo se dibuja ese tramo.
+   */
+  through: number[]
+}
+
+/** Casillas estrictamente entre `from` y `to` en fila, columna o diagonal. */
+function squaresBetween(from: number, to: number, n: number): number[] {
+  const df = Math.floor(to / n) - Math.floor(from / n)
+  const dc = (to % n) - (from % n)
+  if (df !== 0 && dc !== 0 && Math.abs(df) !== Math.abs(dc)) return []
+  const steps = Math.max(Math.abs(df), Math.abs(dc))
+  const step = Math.sign(df) * n + Math.sign(dc)
+  return Array.from({ length: Math.max(steps - 1, 0) }, (_, i) => from + step * (i + 1))
 }
 
 /** Flechas a partir de los pares en conflicto. O(conflictos). */
 export function directedAttacks(placements: Colocacion[], conflicts: [number, number][], n: number): Attack[] {
   const attacks: Attack[] = []
+  const occupied = new Set(placements.map((p) => p.casilla))
   for (const [i, j] of conflicts) {
     const a = placements[i]
     const b = placements[j]
@@ -33,6 +49,11 @@ export function directedAttacks(placements: Colocacion[], conflicts: [number, nu
       to: to.casilla,
       tipo: from.tipo,
       mutual: ab && ba,
+      // El caballo salta y el rey solo llega a casillas vecinas: nunca cruzan piezas.
+      through:
+        from.tipo === 'caballo' || from.tipo === 'rey'
+          ? []
+          : squaresBetween(from.casilla, to.casilla, n).filter((sq) => occupied.has(sq)),
     })
   }
   return attacks

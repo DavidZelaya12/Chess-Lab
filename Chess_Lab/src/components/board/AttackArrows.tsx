@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import type { Attack } from '../../lib/attacks'
 import { cn } from '../../lib/cn'
 
@@ -10,7 +10,7 @@ const HEAD_WIDTH = 0.36
 const END_GAP = 0.3
 const START_GAP = 0.22
 /** Tiempo que se mantiene una flecha que desaparece (se desvanece). */
-const LEAVE_MS = 220
+const LEAVE_MS = 160
 const NO_ARROWS: Attack[] = []
 
 type Point = [number, number]
@@ -83,12 +83,23 @@ export function AttackArrows({ n, attacks, focus, viewKey }: AttackArrowsProps) 
 }
 
 function Arrow({ n, attack, className }: { n: number; attack: Attack; className?: string }) {
+  const maskId = useId()
   const points = arrowPoints(n, attack)
   const start = points[0]
   const end = points[points.length - 1]
+  const gaps = crossings(n, attack)
 
   return (
     <g data-arrow={attack.id} className={cn('text-danger', className)}>
+      {gaps.length > 0 && (
+        // Oculta la línea sólida donde cruza otras piezas; ahí va punteada.
+        <mask id={maskId} maskUnits="userSpaceOnUse" x={-1} y={-1} width={n + 2} height={n + 2}>
+          <rect x={-1} y={-1} width={n + 2} height={n + 2} fill="white" />
+          {gaps.map(([a, b], i) => (
+            <line key={i} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke="black" strokeWidth={0.4} />
+          ))}
+        </mask>
+      )}
       <polyline
         points={points.map((p) => p.join(',')).join(' ')}
         pathLength={1}
@@ -97,8 +108,33 @@ function Arrow({ n, attack, className }: { n: number; attack: Attack; className?
         strokeWidth={0.12}
         strokeLinecap="round"
         strokeLinejoin="round"
+        mask={gaps.length > 0 ? `url(#${maskId})` : undefined}
         className="arrow-line"
       />
+      {gaps.map(([a, b], i) => (
+        <g key={i} className="arrow-gap">
+          {/* Halo claro para que el tramo punteado se lea sobre la pieza. */}
+          <line
+            x1={a[0]}
+            y1={a[1]}
+            x2={b[0]}
+            y2={b[1]}
+            stroke="white"
+            strokeOpacity={0.75}
+            strokeWidth={0.17}
+            strokeLinecap="round"
+          />
+          <line
+            x1={a[0]}
+            y1={a[1]}
+            x2={b[0]}
+            y2={b[1]}
+            stroke="currentColor"
+            strokeWidth={0.1}
+            strokeDasharray="0.13 0.09"
+          />
+        </g>
+      ))}
       <polygon points={head(points[points.length - 2], end)} fill="currentColor" className="arrow-head" />
       {attack.mutual && <polygon points={head(points[1], start)} fill="currentColor" className="arrow-head" />}
     </g>
@@ -123,6 +159,29 @@ function arrowPoints(n: number, { from, to, tipo, mutual }: Attack): Point[] {
   path[path.length - 1] = shorten(path[path.length - 1], path[path.length - 2], END_GAP + HEAD_LENGTH * 0.9)
   path[0] = shorten(path[0], path[1], mutual ? END_GAP + HEAD_LENGTH * 0.9 : START_GAP)
   return path
+}
+
+/**
+ * Tramos de la flecha que pasan sobre otra pieza: desde que entra en su casilla
+ * hasta que sale, sobre la recta entre los centros de atacante y atacado.
+ */
+function crossings(n: number, { from, to, through }: Attack): [Point, Point][] {
+  if (through.length === 0) return []
+  const center = (square: number): Point => [(square % n) + 0.5, Math.floor(square / n) + 0.5]
+  const a = center(from)
+  const b = center(to)
+  const length = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1
+  const ux = (b[0] - a[0]) / length
+  const uy = (b[1] - a[1]) / length
+  // Distancia del centro al borde de la casilla en esta dirección.
+  const half = 0.5 / Math.max(Math.abs(ux), Math.abs(uy))
+  return through.map((square) => {
+    const c = center(square)
+    return [
+      [c[0] - ux * half, c[1] - uy * half],
+      [c[0] + ux * half, c[1] + uy * half],
+    ]
+  })
 }
 
 /** Mueve `point` hacia `toward` una distancia `by`. */
