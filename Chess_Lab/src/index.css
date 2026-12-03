@@ -81,6 +81,112 @@
   --text-label-sm--line-height: 12px;
   --text-label-sm--letter-spacing: 0.04em;
   --text-label-sm--font-weight: 700;
+
+  /* Animaciones del tablero (se usan siempre con motion-safe:) */
+  --animate-piece-drop: piece-drop 240ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+  --animate-piece-leave: piece-leave 150ms ease-in forwards;
+  --animate-piece-shake: piece-shake 360ms ease-in-out 120ms;
+  --animate-square-ripple: square-ripple 420ms ease-out forwards;
+  --animate-board-glow: board-glow 1200ms ease-out forwards;
+
+  @keyframes piece-drop {
+    from {
+      opacity: 0;
+      transform: translateY(-18%) scale(1.25);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes piece-leave {
+    to {
+      opacity: 0;
+      transform: scale(0.6);
+    }
+  }
+  @keyframes piece-shake {
+    0%,
+    100% {
+      transform: none;
+    }
+    20%,
+    60% {
+      transform: translateX(-7%) rotate(-4deg);
+    }
+    40%,
+    80% {
+      transform: translateX(7%) rotate(4deg);
+    }
+  }
+  @keyframes square-ripple {
+    from {
+      opacity: 0.55;
+      transform: scale(0.3);
+    }
+    to {
+      opacity: 0;
+      transform: scale(1.05);
+    }
+  }
+  @keyframes board-glow {
+    0% {
+      box-shadow: 0 0 0 0 rgb(159 214 104 / 0);
+    }
+    30% {
+      box-shadow: 0 0 0 4px rgb(159 214 104 / 0.9), 0 0 28px 6px rgb(159 214 104 / 0.55);
+    }
+    100% {
+      box-shadow: 0 0 0 0 rgb(159 214 104 / 0);
+    }
+  }
+}
+
+/* Flechas de ataque: la línea se traza y luego aparece la punta. */
+@media (prefers-reduced-motion: no-preference) {
+  .arrow-line {
+    stroke-dasharray: 1 1;
+    animation: arrow-draw 280ms ease-out both;
+  }
+  .arrow-head {
+    animation: arrow-head 280ms ease-out both;
+  }
+  .arrow-leave {
+    animation: arrow-leave 200ms ease-in forwards;
+  }
+  .arrow-leave .arrow-line,
+  .arrow-leave .arrow-head {
+    animation: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .arrow-leave {
+    display: none;
+  }
+}
+
+@keyframes arrow-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes arrow-head {
+  0%,
+  60% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes arrow-leave {
+  to {
+    opacity: 0;
+  }
 }
 
 @layer base {

@@ -246,6 +246,8 @@ export function Problem1Page({ problem }: { problem: Problem }) {
               n={n}
               cells={cells}
               attacks={attacks}
+              viewKey={activeView}
+              celebrate={activeView === 'tablero' && k > 0 && attacks.length === 0 && k === optimum}
               label={
                 activeView === 'tablero'
                   ? `Tu tablero ${n}×${n}. Pulsa una casilla para colocar o quitar una pieza.`

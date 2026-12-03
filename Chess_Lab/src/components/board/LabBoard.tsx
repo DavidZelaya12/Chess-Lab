@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { Attack } from '../../lib/attacks'
 import { PIECE_IMAGES, type PieceCode } from '../../lib/chess'
 import { cn } from '../../lib/cn'
@@ -21,21 +21,94 @@ type LabBoardProps = {
   onSquareClick?: (square: number) => void
   /** Flechas de ataque entre piezas en conflicto. */
   attacks?: Attack[]
+  /**
+   * Cambia cuando cambia lo que se ve (otra vista u otro tamaño): las piezas
+   * entran de nuevo y no se animan salidas ni choques de la vista anterior.
+   */
+  viewKey?: string
+  /** Se acaba de llegar al óptimo: el tablero brilla una vez. */
+  celebrate?: boolean
   className?: string
 }
 
 /** Miniaturas visibles en la esquina; el resto se resume en “+N”. */
 const MAX_BADGES = 2
+const NO_ATTACKS: Attack[] = []
+/** Duración de los efectos de un cambio (salidas, ondas y sacudidas). */
+const FX_MS = 500
+
+type Fx = {
+  /** Casillas que acaban de recibir una pieza. */
+  added: Set<number>
+  /** Piezas implicadas en un ataque nuevo. */
+  shaking: Set<number>
+  /** Piezas que se acaban de quitar (se animan al salir). */
+  leaving: Map<number, PieceCode>
+}
+const NO_FX: Fx = { added: new Set(), shaking: new Set(), leaving: new Map() }
+
+/** Compara con el render anterior para saber qué animar. */
+function useBoardFx(cells: LabCell[], attacks: Attack[], viewKey: string): Fx {
+  const signature = `${viewKey}|${cells.map((c) => c.piece ?? '').join('')}|${attacks.map((a) => a.id).join(',')}`
+  const [snapshot, setSnapshot] = useState({ signature, viewKey, cells, attacks })
+  const [fx, setFx] = useState<Fx>(NO_FX)
+
+  if (snapshot.signature !== signature) {
+    if (snapshot.viewKey === viewKey) {
+      const next: Fx = { added: new Set(), shaking: new Set(), leaving: new Map() }
+      cells.forEach((cell, square) => {
+        const before = snapshot.cells[square]?.piece
+        if (cell.piece && !before) next.added.add(square)
+        if (!cell.piece && before) next.leaving.set(square, before)
+      })
+      const known = new Set(snapshot.attacks.map((a) => a.id))
+      for (const attack of attacks) {
+        if (known.has(attack.id)) continue
+        next.shaking.add(attack.from)
+        next.shaking.add(attack.to)
+      }
+      setFx(next)
+    } else {
+      setFx(NO_FX)
+    }
+    setSnapshot({ signature, viewKey, cells, attacks })
+  }
+
+  useEffect(() => {
+    if (fx === NO_FX) return
+    const timer = setTimeout(() => setFx(NO_FX), FX_MS)
+    return () => clearTimeout(timer)
+  }, [fx])
+
+  return fx
+}
 
 /** Tablero n×n del laboratorio: piezas y conflictos. */
-export function LabBoard({ n, cells, label, onSquareClick, attacks = [], className }: LabBoardProps) {
+export function LabBoard({
+  n,
+  cells,
+  label,
+  onSquareClick,
+  attacks = NO_ATTACKS,
+  viewKey = '',
+  celebrate = false,
+  className,
+}: LabBoardProps) {
   const interactive = Boolean(onSquareClick)
   const [focus, setFocus] = useState<number | null>(null)
+  const boardKey = `${viewKey}-${n}`
+  const fx = useBoardFx(cells, attacks, boardKey)
   const coordSize = n > 8 ? 'text-[clamp(6px,1.3vw,10px)]' : 'text-[clamp(7px,1.6vw,11px)]'
 
   return (
     <div className={cn('rounded-xl bg-surface-container-high p-1.5 sm:p-2', className)}>
-      <div className="relative" onPointerLeave={() => setFocus(null)}>
+      <div className="relative rounded" onPointerLeave={() => setFocus(null)}>
+        {celebrate && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 z-20 rounded motion-safe:animate-board-glow"
+          />
+        )}
         <div
           role="group"
           aria-label={label}
@@ -76,12 +149,34 @@ export function LabBoard({ n, cells, label, onSquareClick, attacks = [], classNa
                     className="absolute inset-[5%] rounded-sm border-[3px] border-danger bg-danger/25"
                   />
                 )}
+                {fx.added.has(square) && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-[8%] rounded-full bg-white motion-safe:animate-square-ripple motion-reduce:hidden"
+                  />
+                )}
                 {cell.piece && (
+                  <span
+                    className={cn(
+                      'relative flex size-[84%]',
+                      fx.shaking.has(square) && 'motion-safe:animate-piece-shake',
+                    )}
+                  >
+                    <img
+                      key={`${boardKey}-${cell.piece}`}
+                      src={PIECE_IMAGES[cell.piece]}
+                      alt=""
+                      draggable={false}
+                      className="size-full drop-shadow-[0_2px_1px_rgba(0,0,0,0.35)] motion-safe:animate-piece-drop"
+                    />
+                  </span>
+                )}
+                {!cell.piece && fx.leaving.has(square) && (
                   <img
-                    src={PIECE_IMAGES[cell.piece]}
+                    src={PIECE_IMAGES[fx.leaving.get(square)!]}
                     alt=""
                     draggable={false}
-                    className="relative size-[84%] drop-shadow-[0_2px_1px_rgba(0,0,0,0.35)]"
+                    className="relative size-[84%] motion-safe:animate-piece-leave motion-reduce:hidden"
                   />
                 )}
                 {cell.piece && cell.attackers && cell.attackers.length > 0 && (
@@ -127,7 +222,7 @@ export function LabBoard({ n, cells, label, onSquareClick, attacks = [], classNa
             )
           })}
         </div>
-        <AttackArrows n={n} attacks={attacks} focus={focus} />
+        <AttackArrows n={n} attacks={attacks} focus={focus} viewKey={boardKey} />
       </div>
     </div>
   )

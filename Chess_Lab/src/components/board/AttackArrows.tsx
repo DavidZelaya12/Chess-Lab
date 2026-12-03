@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import type { Attack } from '../../lib/attacks'
 import { cn } from '../../lib/cn'
 
@@ -8,6 +9,9 @@ const HEAD_WIDTH = 0.36
 /** Cuánto se separan los extremos del centro de la casilla. */
 const END_GAP = 0.3
 const START_GAP = 0.22
+/** Tiempo que se mantiene una flecha que desaparece (se desvanece). */
+const LEAVE_MS = 220
+const NO_ARROWS: Attack[] = []
 
 type Point = [number, number]
 
@@ -16,11 +20,35 @@ type AttackArrowsProps = {
   attacks: Attack[]
   /** Casilla señalada (cursor o foco): resalta sus flechas. */
   focus: number | null
+  /** Si cambia, las flechas anteriores desaparecen sin animación. */
+  viewKey: string
+}
+
+/** Flechas que se acaban de resolver, para desvanecerlas en vez de cortarlas. */
+function useLeavingArrows(attacks: Attack[], viewKey: string): Attack[] {
+  const signature = `${viewKey}|${attacks.map((a) => a.id).join(',')}`
+  const [snapshot, setSnapshot] = useState({ signature, viewKey, attacks })
+  const [leaving, setLeaving] = useState<Attack[]>(NO_ARROWS)
+
+  if (snapshot.signature !== signature) {
+    const current = new Set(attacks.map((a) => a.id))
+    setLeaving(snapshot.viewKey === viewKey ? snapshot.attacks.filter((a) => !current.has(a.id)) : NO_ARROWS)
+    setSnapshot({ signature, viewKey, attacks })
+  }
+
+  useEffect(() => {
+    if (leaving.length === 0) return
+    const timer = setTimeout(() => setLeaving(NO_ARROWS), LEAVE_MS)
+    return () => clearTimeout(timer)
+  }, [leaving])
+
+  return leaving
 }
 
 /** Capa SVG con una unidad por casilla: flechas del atacante al atacado. */
-export function AttackArrows({ n, attacks, focus }: AttackArrowsProps) {
-  if (attacks.length === 0) return null
+export function AttackArrows({ n, attacks, focus, viewKey }: AttackArrowsProps) {
+  const leaving = useLeavingArrows(attacks, viewKey)
+  if (attacks.length === 0 && leaving.length === 0) return null
   const crowded = attacks.length > CLUTTER_LIMIT
   const touches = (attack: Attack) => focus !== null && (attack.from === focus || attack.to === focus)
   const anyFocused = attacks.some(touches)
@@ -47,6 +75,9 @@ export function AttackArrows({ n, attacks, focus }: AttackArrowsProps) {
           />
         )
       })}
+      {leaving.map((attack) => (
+        <Arrow key={`fuera-${attack.id}`} n={n} attack={attack} className="arrow-leave opacity-90" />
+      ))}
     </svg>
   )
 }
