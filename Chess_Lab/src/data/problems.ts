@@ -16,11 +16,12 @@ export const PROBLEMS: Problem[] = [
     id: 2,
     name: 'Problema 2',
     module: 'Módulo 02',
-    track: 'Simulador interactivo',
+    track: 'Coloración de grafos',
     status: 'draft',
-    workspaceType: 'Espacio de trabajo',
+    workspaceType: 'Tablero de 5×5 a 10×10',
     summary:
-      'Espacio reservado para simulación y visualización sobre el tablero 8×8.',
+      '¿Con cuántos colores se puede pintar el tablero sin que dos casillas que una reina conecta compartan color? Compara DSATUR con nuestro DSATUR-BA y su variante de n reinas.',
+    algorithm: 'DSATUR vs. DSATUR-BA y variante n-reinas',
   },
   {
     id: 3,
