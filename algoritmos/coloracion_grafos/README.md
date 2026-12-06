@@ -88,7 +88,11 @@ coloración es O(V + E).
 | `resolver_dsatur` | O(V² + E) |
 | `clique_golosa` | O(V² + E) |
 | `resolver_n_reinas` | O(n!) |
-| `resolver_dsatur_ba` | O(V² + E + L·V²); con L = ∞ es exacto y exponencial |
+| `resolver_dsatur_ba` | O(V² + L·V); con L = ∞ es exacto y exponencial |
+
+En DSATUR-BA la preparación cuesta O(V² + E) = O(V²) y cada uno de los L nodos
+cuesta O(V): elegir vértice, recorrer los colores y pintar o despintar. En el
+grafo de reinas (V = n²) queda O(n⁴ + L·n²).
 
 ## Resultados (L = 20000)
 

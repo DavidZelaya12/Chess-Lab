@@ -37,10 +37,13 @@
  *
  *  Complejidad
  *  - clique_golosa       O(V²) comprobaciones de candidatos, más O(E).
- *  - resolver_dsatur_ba  O(V² + E + L·V²) en el peor caso: cada nodo elige
- *                        vértice en O(V) y prueba hasta V colores, cada uno con
- *                        O(V) actualizaciones. Con L fijo es polinomial; con
- *                        L = ∞ es exacto y exponencial.
+ *  - resolver_dsatur_ba  O(V² + L·V) en el peor caso. La preparación (clique,
+ *                        estado y DSATUR inicial) cuesta O(V² + E) = O(V²),
+ *                        porque E < V². Cada uno de los L nodos cuesta O(V):
+ *                        elegir vértice, recorrer a lo sumo V colores y el
+ *                        pintar/despintar con el que se llegó a él (uno por
+ *                        nodo, no uno por cada color de cada nodo). Con L fijo
+ *                        es polinomial; con L = ∞ es exacto y exponencial.
  *  - resolver_n_reinas   O(n!) en el peor caso.
  * =============================================================================
  */
@@ -160,7 +163,7 @@ function retroceso_acotado(
 
 /**
  * NUESTRO ALGORITMO: DSATUR con retroceso acotado.
- * Complejidad: O(V² + E + L·V²); ver la cabecera.
+ * Complejidad: O(V² + L·V); ver la cabecera.
  */
 export function resolver_dsatur_ba(grafo: Grafo, opciones: OpcionesBA): ResultadoBA {
   const inicio = performance.now()
