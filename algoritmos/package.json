@@ -3,6 +3,8 @@
   "type": "module",
   "description": "Algoritmos del Chess Algorithm Lab, sin interfaz. Se ejecutan con Node 22.18+ (TypeScript nativo).",
   "scripts": {
-    "benchmark:conjunto": "node conjunto_independiente/benchmark.ts"
+    "benchmark:conjunto": "node conjunto_independiente/benchmark.ts",
+    "benchmark:coloracion": "node coloracion_grafos/benchmark.ts",
+    "test:coloracion": "node --test coloracion_grafos/pruebas.test.ts"
   }
 }
