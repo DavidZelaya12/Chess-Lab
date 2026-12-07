@@ -5,6 +5,7 @@
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { resolver_held_karp } from './algoritmo_comunidad.ts'
 
 import {
   MAX_DESTINOS,
@@ -139,3 +140,53 @@ test('el validador detecta destinos repetidos y una distancia incorrecta', () =>
     verificacion.errores.some((error) => error.includes('no coincide')),
   )
 })
+
+
+test('Held-Karp encuentra un recorrido óptimo para dos destinos', () => {
+  const resultado = resolver_held_karp(instancia)
+
+  assert.equal(resultado.distancia, 8)
+  assert.equal(resultado.completo, true)
+  assert.ok(resultado.pasos > 0)
+
+  const verificacion = verificar_resultado(instancia, resultado)
+
+  assert.equal(verificacion.valida, true)
+})
+
+test('Held-Karp encuentra el recorrido óptimo para tres destinos', () => {
+  const caso = {
+    inicio: 0,
+    destinos: [2, 18, 16],
+  }
+
+  const resultado = resolver_held_karp(caso)
+
+  assert.equal(resultado.distancia, 8)
+  assert.equal(resultado.completo, true)
+
+  assert.equal(
+    verificar_resultado(caso, resultado).valida,
+    true,
+  )
+})
+
+test('Held-Karp resuelve correctamente una instancia con un destino', () => {
+  const caso = {
+    inicio: 0,
+    destinos: [63],
+  }
+
+  const resultado = resolver_held_karp(caso)
+
+  assert.deepEqual(resultado.ruta, [0, 63, 0])
+  assert.equal(resultado.distancia, 28)
+})
+
+test('Held-Karp rechaza instancias inválidas', () => {
+  assert.throws(
+    () => resolver_held_karp({ inicio: 0, destinos: [] }),
+    RangeError,
+  )
+})
+
