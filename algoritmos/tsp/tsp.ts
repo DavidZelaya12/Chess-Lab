@@ -19,7 +19,7 @@ export const TAMANO_TABLERO = 8
 export const TOTAL_CASILLAS = TAMANO_TABLERO * TAMANO_TABLERO
 
 /** Máximo de destinos para mantener manejable la búsqueda exhaustiva. */
-export const MAX_DESTINOS = 10
+export const MAX_DESTINOS = 12
 
 export interface InstanciaTSP {
   /** Casilla desde la que comienza y termina el recorrido. */

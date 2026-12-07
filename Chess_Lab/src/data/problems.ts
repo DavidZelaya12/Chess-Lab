@@ -27,11 +27,12 @@ export const PROBLEMS: Problem[] = [
     id: 3,
     name: 'Problema 3',
     module: 'Módulo 03',
-    track: 'Algoritmos avanzados',
+    track: 'Problema del viajante de comercio (TSP)',
     status: 'draft',
-    workspaceType: 'Plantilla vacía',
+    workspaceType: 'Tablero de ajedrez 8×8 · hasta 10 destinos',
     summary:
-      'Visualizador del tablero reservado para el desarrollo del algoritmo 3.',
+      'Encuentra el recorrido de menor distancia Manhattan que visita cada destino exactamente una vez y regresa al inicio. Compara Held-Karp con Ramificación y Poda.',
+    algorithm: 'Held-Karp vs. Ramificación y Poda',
   },
 ]
 

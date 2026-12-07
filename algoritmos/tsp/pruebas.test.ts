@@ -1,10 +1,24 @@
 /**
- * Pruebas del modelo del problema TSP.
- * Uso desde la carpeta algoritmos/: npm run test:tsp
+ * =============================================================================
+ *  PROBLEMA 3 · Pruebas del Problema del Viajante de Comercio (TSP)
+ * =============================================================================
+ *
+ *  Uso desde la carpeta algoritmos/:
+ *  npm run test:tsp
+ *
+ *  ORGANIZACIÓN:
+ *
+ *  1. Pruebas del modelo y validaciones del TSP.
+ *  2. Pruebas del algoritmo de la comunidad: Held-Karp.
+ *  3. Pruebas de nuestro algoritmo: Ramificación y Poda.
+ *  4. Comparación de resultados entre ambos algoritmos.
+ *
+ * =============================================================================
  */
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+
 import { resolver_held_karp } from './algoritmo_comunidad.ts'
 import { resolver_ramificacion_poda } from './viajante_de_comercio.ts'
 
@@ -18,6 +32,10 @@ import {
   verificar_resultado,
 } from './tsp.ts'
 
+// =============================================================================
+// DATOS DE PRUEBA COMPARTIDOS
+// =============================================================================
+
 const inicio = 0 // a8
 const destinoC8 = 2 // c8
 const destinoC6 = 18 // c6
@@ -26,6 +44,10 @@ const instancia = {
   inicio,
   destinos: [destinoC8, destinoC6],
 }
+
+// =============================================================================
+// 1. PRUEBAS DEL MODELO Y VALIDACIONES DEL TSP
+// =============================================================================
 
 test('convierte los índices en coordenadas y nombres algebraicos', () => {
   assert.deepEqual(coordenadas_casilla(0), {
@@ -85,20 +107,35 @@ test('rechaza destinos repetidos o iguales al inicio', () => {
   )
 })
 
-test('rechaza una instancia sin destinos o con demasiados destinos', () => {
+test('valida el mínimo y máximo permitido de destinos', () => {
+  // No se permite ejecutar el algoritmo sin destinos.
   assert.match(
     validar_instancia({ inicio: 0, destinos: [] }) ?? '',
     /al menos un destino/,
   )
 
+  // Se permite utilizar exactamente el máximo de destinos.
+  const instanciaMaxima = {
+    inicio: 0,
+    destinos: Array.from(
+      { length: MAX_DESTINOS },
+      (_, i) => i + 1,
+    ),
+  }
+
+  assert.equal(validar_instancia(instanciaMaxima), null)
+
+  // Se rechaza cualquier cantidad superior al límite establecido.
+  const instanciaExcedida = {
+    inicio: 0,
+    destinos: Array.from(
+      { length: MAX_DESTINOS + 1 },
+      (_, i) => i + 1,
+    ),
+  }
+
   assert.equal(
-    validar_instancia({
-      inicio: 0,
-      destinos: Array.from(
-        { length: MAX_DESTINOS + 1 },
-        (_, i) => i + 1,
-      ),
-    }),
+    validar_instancia(instanciaExcedida),
     `El máximo permitido es ${MAX_DESTINOS} destinos.`,
   )
 })
@@ -142,6 +179,15 @@ test('el validador detecta destinos repetidos y una distancia incorrecta', () =>
   )
 })
 
+// =============================================================================
+// 2. PRUEBAS DEL ALGORITMO DE LA COMUNIDAD: HELD-KARP
+// =============================================================================
+//
+//  Held-Karp utiliza programación dinámica para resolver el TSP.
+//  Estas pruebas comprueban que encuentre recorridos óptimos,
+//  reconstruya correctamente las rutas y rechace instancias inválidas.
+//
+// =============================================================================
 
 test('Held-Karp encuentra un recorrido óptimo para dos destinos', () => {
   const resultado = resolver_held_karp(instancia)
@@ -191,6 +237,18 @@ test('Held-Karp rechaza instancias inválidas', () => {
   )
 })
 
+// =============================================================================
+// 3. PRUEBAS DE NUESTRO ALGORITMO: RAMIFICACIÓN Y PODA
+// =============================================================================
+//
+//  Nuestro algoritmo explora diferentes órdenes de visita, priorizando
+//  las alternativas con menor costo de arista y descartando ramas
+//  que no pueden mejorar la mejor solución encontrada.
+//
+//  Estas pruebas comprueban la búsqueda, las podas y la validez
+//  de los recorridos obtenidos.
+//
+// =============================================================================
 
 test('ramificación y poda encuentra el recorrido óptimo para dos destinos', () => {
   const resultado = resolver_ramificacion_poda(instancia)
@@ -241,8 +299,10 @@ test('ramificación y poda descarta ramas que no mejoran la solución', () => {
 
   const resultado = resolver_ramificacion_poda(caso)
 
+  // Debe haber descartado al menos una rama.
   assert.ok((resultado.podas ?? 0) > 0)
 
+  // Debe evaluar menos de las 24 permutaciones posibles.
   assert.ok(resultado.pasos < 24)
 
   assert.equal(
@@ -250,6 +310,33 @@ test('ramificación y poda descarta ramas que no mejoran la solución', () => {
     true,
   )
 })
+
+test('ramificación y poda rechaza instancias inválidas', () => {
+  assert.throws(
+    () =>
+      resolver_ramificacion_poda({
+        inicio: 0,
+        destinos: [],
+      }),
+    RangeError,
+  )
+})
+
+// =============================================================================
+// 4. COMPARACIÓN ENTRE NUESTRO ALGORITMO Y EL DE LA COMUNIDAD
+// =============================================================================
+//
+//  Se ejecutan ambos algoritmos con las mismas instancias.
+//
+//  El objetivo es comprobar que:
+//  - Ambos encuentren la misma distancia óptima.
+//  - Ambos produzcan recorridos válidos.
+//  - Ambos completen la búsqueda.
+//
+//  Esta prueba compara la exactitud de las soluciones,
+//  no el rendimiento de los algoritmos.
+//
+// =============================================================================
 
 test('ramificación y poda obtiene la misma distancia óptima que Held-Karp', () => {
   const casos = [
@@ -276,21 +363,17 @@ test('ramificación y poda obtiene la misma distancia óptima que Held-Karp', ()
       resultadoComunidad.distancia,
     )
 
+    assert.equal(resultadoPropio.completo, true)
+    assert.equal(resultadoComunidad.completo, true)
+
     assert.equal(
       verificar_resultado(caso, resultadoPropio).valida,
       true,
     )
+
+    assert.equal(
+      verificar_resultado(caso, resultadoComunidad).valida,
+      true,
+    )
   }
 })
-
-test('ramificación y poda rechaza instancias inválidas', () => {
-  assert.throws(
-    () =>
-      resolver_ramificacion_poda({
-        inicio: 0,
-        destinos: [],
-      }),
-    RangeError,
-  )
-})
-
