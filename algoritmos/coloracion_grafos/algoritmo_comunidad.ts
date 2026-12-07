@@ -4,7 +4,7 @@
  * =============================================================================
  *
  *  Algoritmo aprobado por la comunidad contra el que se compara nuestro
- *  algoritmo (`resolver_dsatur_ba` en coloracion_grafos.ts).
+ *  algoritmo (`resolver_por_grupos` en coloracion_grafos.ts).
  *
  *  Referencia
  *  - D. Brélaz (1979). "New methods to color the vertices of a graph".
@@ -28,36 +28,23 @@ import {
   crear_estado,
   pintar,
   seleccionar_vertice,
-  type Estado,
   type Grafo,
   type ResultadoColoracion,
 } from './grafo.ts'
 
-/**
- * Colorea con DSATUR todos los vértices que sigan sin color en `estado`.
- * Está separado de `resolver_dsatur` para poder completar una coloración
- * parcial (lo usa la variante de las n reinas).
- * Complejidad: O(V² + E).
- */
-export function completar_dsatur(grafo: Grafo, estado: Estado): void {
+/** DSATUR original. Complejidad: O(V² + E). */
+export function resolver_dsatur(grafo: Grafo): ResultadoColoracion {
+  const inicio = performance.now()
+  const estado = crear_estado(grafo)
   while (estado.sinColorear > 0) {
     const v = seleccionar_vertice(grafo, estado)
     let color = 1
     while (estado.usos[v][color] > 0) color++
     pintar(grafo, estado, v, color)
   }
-}
-
-/** DSATUR original. Complejidad: O(V² + E). */
-export function resolver_dsatur(grafo: Grafo): ResultadoColoracion {
-  const inicio = performance.now()
-  const estado = crear_estado(grafo)
-  completar_dsatur(grafo, estado)
   return {
     colores: estado.colores,
     numColores: contar_colores(estado.colores),
     tiempoMs: performance.now() - inicio,
-    // No hay árbol de búsqueda: cada decisión es definitiva.
-    pasos: 0,
   }
 }
