@@ -25,7 +25,9 @@ type View = 'uno' | 'comparar'
 export function Problem2Page({ problem }: { problem: Problem }) {
   useDocumentTitle(problem.name)
 
-  const [config, setConfig] = useSessionState<Config>('cal:p2:config', DEFAULT_CONFIG)
+  // La versión va en la clave: una configuración guardada con los algoritmos
+  // anteriores no se debe reutilizar.
+  const [config, setConfig] = useSessionState<Config>('cal:p2:config:v2', DEFAULT_CONFIG)
   const [view, setView] = useState<View>('uno')
   const solver = useGraphColoringSolver()
   const asideRef = useRef<HTMLElement>(null)
@@ -37,7 +39,7 @@ export function Problem2Page({ problem }: { problem: Problem }) {
     if (aside.scrollHeight > aside.clientHeight) aside.scrollTo({ top: aside.scrollHeight })
   }, [solver.status, solver.key])
 
-  const { n, algoritmo, usarClique } = config
+  const { n, algoritmo } = config
   // Los resultados solo valen para los parámetros con los que se calcularon.
   const key = configKey(config)
   const current = solver.key === key
@@ -54,7 +56,7 @@ export function Problem2Page({ problem }: { problem: Problem }) {
   }
 
   const run = (mode: SolveMode) => {
-    solver.run(key, { n, modo: mode, limiteNodos: config.limiteNodos, usarClique })
+    solver.run(key, { n, modo: mode })
     setView(mode === 'comparar' ? 'comparar' : 'uno')
   }
 
@@ -102,7 +104,6 @@ export function Problem2Page({ problem }: { problem: Problem }) {
                 <ColorBoard
                   n={n}
                   colores={result?.colores ?? null}
-                  queens={algoritmo === 'n_reinas'}
                   label={result ? `Coloración de ${name} en un tablero ${n}×${n}` : `Tablero ${n}×${n} sin colorear`}
                   className="w-full lg:w-[min(100cqw,100cqh)]"
                 />
@@ -116,7 +117,7 @@ export function Problem2Page({ problem }: { problem: Problem }) {
                       name={pending ? 'progress_activity' : 'palette'}
                       className={cn('text-[18px] text-primary', pending && 'motion-safe:animate-spin')}
                     />
-                    {pending ? `Coloreando con ${name}…` : 'Elige los parámetros y pulsa “Resolver”.'}
+                    {pending ? `Coloreando con ${name}…` : 'Elige el tamaño y el algoritmo y pulsa “Resolver”.'}
                   </p>
                 )}
               </div>
@@ -141,7 +142,7 @@ export function Problem2Page({ problem }: { problem: Problem }) {
           />
 
           {view === 'uno' && (
-            <ResultsPanel algorithm={algoritmo} result={result} usarClique={usarClique} pending={pending} />
+            <ResultsPanel algorithm={algoritmo} result={result} pending={pending} />
           )}
         </aside>
       </div>
