@@ -1,3 +1,4 @@
+
 {
   "private": true,
   "type": "module",
@@ -5,6 +6,7 @@
   "scripts": {
     "benchmark:conjunto": "node conjunto_independiente/benchmark.ts",
     "benchmark:coloracion": "node coloracion_grafos/benchmark.ts",
-    "test:coloracion": "node --test coloracion_grafos/pruebas.test.ts"
+    "test:coloracion": "node --test coloracion_grafos/pruebas.test.ts",
+    "test:tsp": "node --experimental-strip-types --test tsp/pruebas.test.ts"
   }
 }
