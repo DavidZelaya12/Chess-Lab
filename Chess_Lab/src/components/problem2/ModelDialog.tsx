@@ -53,12 +53,22 @@ export function ModelDialog() {
               distintos entre sus vecinas y le da el menor color libre. No retrocede.
             </li>
             <li>
-              <strong className="text-text-primary">DSATUR-BA:</strong> fija una clique (cota inferior LB) y retrocede
-              buscando menos colores, hasta explorar L nodos.
+              <strong className="text-text-primary">Por grupos (nuestro):</strong> arma un color completo antes de
+              pasar al siguiente. Son candidatas las casillas sin color que no atacan a ninguna del grupo.
+              <ol className="mt-1 list-decimal pl-5">
+                <li>Entra primero la candidata con más vecinas sin color: la más conflictiva de lo que queda.</li>
+                <li>
+                  Después, la que tiene menos vecinas entre las candidatas, porque descarta menos opciones. En
+                  empate, la que tiene más vecinas sin color.
+                </li>
+                <li>Cuando no quedan candidatas, se abre el grupo del color siguiente.</li>
+              </ol>
+              Los empates restantes los gana la casilla de menor índice. No retrocede.
             </li>
             <li>
-              <strong className="text-text-primary">Variante n-reinas:</strong> el color 1 es una solución del problema
-              de las n reinas. Agotar la búsqueda solo demuestra el óptimo con esas reinas fijas.
+              <strong className="text-text-primary">Cota inferior:</strong> casillas que se atacan todas entre sí
+              necesitan colores distintos. Si un algoritmo usa justo esa cantidad, su resultado es óptimo; si usa
+              más, no queda demostrado ni que lo sea ni que no.
             </li>
           </ul>
         </div>

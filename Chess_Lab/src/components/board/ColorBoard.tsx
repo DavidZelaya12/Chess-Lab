@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react'
-import { PIECE_IMAGES } from '../../lib/chess'
 import { cn } from '../../lib/cn'
 import { colorStyle, nombre_casilla } from '../../lib/graphColoring'
 
@@ -8,13 +7,11 @@ type ColorBoardProps = {
   /** colores[casilla] desde 1; null si todavía no hay solución (tablero vacío). */
   colores: number[] | null
   label: string
-  /** Marca con una reina las casillas del color 1 (variante n-reinas). */
-  queens?: boolean
   className?: string
 }
 
 /** Tablero n×n pintado según una coloración, con el número del color en cada casilla. */
-export function ColorBoard({ n, colores, label, queens = false, className }: ColorBoardProps) {
+export function ColorBoard({ n, colores, label, className }: ColorBoardProps) {
   return (
     <div className={cn('rounded-xl bg-surface-container-high p-1.5 sm:p-2', className)}>
       {/* Contenedor de tamaño: la letra escala con el tablero, grande o en miniatura. */}
@@ -33,13 +30,12 @@ export function ColorBoard({ n, colores, label, queens = false, className }: Col
             const column = square % n
             const dark = (row + column) % 2 === 1
             const color = colores?.[square]
-            const queen = queens && color === 1
             const name = nombre_casilla(square, n)
             return (
               <div
                 key={square}
                 role="img"
-                aria-label={color ? `${name}, color ${color}${queen ? ', reina' : ''}` : name}
+                aria-label={color ? `${name}, color ${color}` : name}
                 title={color ? `${name} · color ${color}` : name}
                 className={cn(
                   'relative flex items-center justify-center',
@@ -66,14 +62,6 @@ export function ColorBoard({ n, colores, label, queens = false, className }: Col
                   >
                     {color}
                   </span>
-                )}
-                {queen && (
-                  <img
-                    src={PIECE_IMAGES.Q}
-                    alt=""
-                    draggable={false}
-                    className="absolute right-[2%] top-[2%] size-[40%] drop-shadow-[0_1px_1px_rgba(0,0,0,0.6)]"
-                  />
                 )}
               </div>
             )
