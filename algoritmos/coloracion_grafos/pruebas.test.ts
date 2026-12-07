@@ -9,13 +9,14 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { resolver_dsatur } from './algoritmo_comunidad.ts'
 import {
-  clique_golosa,
+  resolver_por_grupos,
   resolver_dsatur_ba,
   resolver_n_reinas,
   resolver_reinas_ba,
   type ResultadoBA,
 } from './coloracion_grafos.ts'
 import {
+  clique_golosa,
   construir_grafo,
   construir_grafo_aleatorio,
   construir_grafo_reinas,
@@ -37,6 +38,57 @@ function comprobar<T extends ResultadoColoracion>(grafo: Grafo, resultado: T): T
 const dsatur = (g: Grafo) => comprobar(g, resolver_dsatur(g))
 const ba = (g: Grafo, limiteNodos = L, usarClique = true): ResultadoBA =>
   comprobar(g, resolver_dsatur_ba(g, { limiteNodos, usarClique }))
+
+const grupos = (g: Grafo) => comprobar(g, resolver_por_grupos(g))
+
+/** Grafo desde pares de letras: A=0, B=1, … (el índice decide el último desempate). */
+function grafoDeLetras(V: number, pares: string): Grafo {
+  const indice = (letra: string) => letra.charCodeAt(0) - 'A'.charCodeAt(0)
+  return construir_grafo(
+    V,
+    pares.split(' ').map((a): [number, number] => [indice(a[0]), indice(a[1])]),
+  )
+}
+
+test('por grupos: 3 colores donde DSATUR usa 4', () => {
+  const g = grafoDeLetras(7, 'AB AF AG BE BG CD CE CF DE DF')
+  assert.equal(grupos(g).numColores, 3)
+  assert.equal(dsatur(g).numColores, 4)
+})
+
+test('por grupos: un camino usa 2 colores', () => {
+  const g = grafoDeLetras(6, 'AD AF BC BE CD')
+  assert.equal(grupos(g).numColores, 2)
+})
+
+test('por grupos: triángulo 3, y reinas 3×3 válida', () => {
+  assert.equal(grupos(grafoDeLetras(3, 'AB BC AC')).numColores, 3)
+  // `grupos` ya pasa el resultado por el validador.
+  grupos(construir_grafo_reinas(3))
+})
+
+test('referencia en reinas 5×5 a 10×10', () => {
+  const casos = [
+    // n, DSATUR, por grupos
+    [5, 5, 5],
+    [6, 9, 8],
+    [7, 11, 9],
+    [8, 12, 10],
+    [9, 13, 11],
+    [10, 14, 13],
+  ]
+  for (const [n, comunidad, propio] of casos) {
+    const g = construir_grafo_reinas(n)
+    assert.equal(dsatur(g).numColores, comunidad, `DSATUR n=${n}`)
+    assert.equal(grupos(g).numColores, propio, `por grupos n=${n}`)
+  }
+})
+
+test('por grupos: grafo vacío, sin aristas y completo', () => {
+  assert.equal(grupos(construir_grafo(0, [])).numColores, 0)
+  assert.equal(grupos(construir_grafo_aleatorio(10, 0, 1)).numColores, 1)
+  assert.equal(grupos(construir_grafo_aleatorio(10, 1, 1)).numColores, 10)
+})
 
 /** Grafo de la prueba: A=0, B=1, …, G=6 (el índice decide el último desempate). */
 function grafoEjemplo(): Grafo {
@@ -176,6 +228,7 @@ test('grafos aleatorios: reproducibles y coloraciones propias', () => {
   for (let semilla = 1; semilla <= 5; semilla++) {
     const g = construir_grafo_aleatorio(40, 0.5, semilla)
     assert.ok(ba(g).numColores <= dsatur(g).numColores)
+    grupos(g)
   }
 })
 

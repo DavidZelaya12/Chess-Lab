@@ -229,3 +229,29 @@ export function verificar_coloracion(grafo: Grafo, colores: number[]): Verificac
   })
   return { valida: conflictos.length === 0 && sinColor.length === 0, conflictos, sinColor }
 }
+
+// --- Cota inferior (para medir, no colorea) -----------------------------------
+
+/**
+ * Clique golosa: empieza en el vértice de mayor grado y agrega, una y otra vez,
+ * el candidato de mayor grado que sea vecino de TODOS los ya elegidos. En
+ * empate gana el de menor índice. No garantiza la clique máxima, pero cualquier
+ * clique es una cota inferior válida y esta se calcula muy rápido.
+ * Complejidad: O(V² + E).
+ */
+export function clique_golosa(grafo: Grafo): number[] {
+  const grado = (v: number) => grafo.vecinos[v].length
+  const clique: number[] = []
+  // Al principio cualquier vértice es candidato.
+  let candidatos = grafo.vecinos.map((_, v) => v)
+  while (candidatos.length > 0) {
+    // Los candidatos van en orden creciente: solo gana un grado estrictamente mayor.
+    let elegido = candidatos[0]
+    for (const v of candidatos) if (grado(v) > grado(elegido)) elegido = v
+    clique.push(elegido)
+    // Sobreviven los que además son vecinos del recién elegido (él mismo sale).
+    const adyacentes = new Set(grafo.vecinos[elegido])
+    candidatos = candidatos.filter((v) => adyacentes.has(v))
+  }
+  return clique
+}
