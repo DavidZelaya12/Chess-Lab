@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { resolver_held_karp } from './algoritmo_comunidad.ts'
+import { resolver_ramificacion_poda } from './viajante_de_comercio.ts'
 
 import {
   MAX_DESTINOS,
@@ -186,6 +187,109 @@ test('Held-Karp resuelve correctamente una instancia con un destino', () => {
 test('Held-Karp rechaza instancias inválidas', () => {
   assert.throws(
     () => resolver_held_karp({ inicio: 0, destinos: [] }),
+    RangeError,
+  )
+})
+
+
+test('ramificación y poda encuentra el recorrido óptimo para dos destinos', () => {
+  const resultado = resolver_ramificacion_poda(instancia)
+
+  assert.equal(resultado.distancia, 8)
+  assert.equal(resultado.completo, true)
+
+  assert.equal(
+    verificar_resultado(instancia, resultado).valida,
+    true,
+  )
+})
+
+test('ramificación y poda encuentra el recorrido óptimo para tres destinos', () => {
+  const caso = {
+    inicio: 0,
+    destinos: [2, 18, 16],
+  }
+
+  const resultado = resolver_ramificacion_poda(caso)
+
+  assert.equal(resultado.distancia, 8)
+  assert.equal(resultado.completo, true)
+
+  assert.equal(
+    verificar_resultado(caso, resultado).valida,
+    true,
+  )
+})
+
+test('ramificación y poda resuelve una instancia con un destino', () => {
+  const caso = {
+    inicio: 0,
+    destinos: [63],
+  }
+
+  const resultado = resolver_ramificacion_poda(caso)
+
+  assert.deepEqual(resultado.ruta, [0, 63, 0])
+  assert.equal(resultado.distancia, 28)
+})
+
+test('ramificación y poda descarta ramas que no mejoran la solución', () => {
+  const caso = {
+    inicio: 0,
+    destinos: [2, 18, 16, 56],
+  }
+
+  const resultado = resolver_ramificacion_poda(caso)
+
+  assert.ok((resultado.podas ?? 0) > 0)
+
+  assert.ok(resultado.pasos < 24)
+
+  assert.equal(
+    verificar_resultado(caso, resultado).valida,
+    true,
+  )
+})
+
+test('ramificación y poda obtiene la misma distancia óptima que Held-Karp', () => {
+  const casos = [
+    {
+      inicio: 0,
+      destinos: [2, 18, 16],
+    },
+    {
+      inicio: 38,
+      destinos: [10, 47, 14, 4],
+    },
+    {
+      inicio: 14,
+      destinos: [55, 49, 53, 18, 31],
+    },
+  ]
+
+  for (const caso of casos) {
+    const resultadoPropio = resolver_ramificacion_poda(caso)
+    const resultadoComunidad = resolver_held_karp(caso)
+
+    assert.equal(
+      resultadoPropio.distancia,
+      resultadoComunidad.distancia,
+    )
+
+    assert.equal(
+      verificar_resultado(caso, resultadoPropio).valida,
+      true,
+    )
+  }
+})
+
+test('ramificación y poda rechaza instancias inválidas', () => {
+  assert.throws(
+    () =>
+      resolver_ramificacion_poda({
+        inicio: 0,
+        destinos: [],
+      }),
     RangeError,
   )
 })

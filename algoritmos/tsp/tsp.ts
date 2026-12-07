@@ -41,6 +41,9 @@ export interface ResultadoTSP {
   /** Cantidad de estados, ramas o candidatos evaluados. */
   pasos: number
 
+  /** Cantidad de ramas descartadas mediante poda, si aplica. */
+  podas?: number
+
   /** false si se detuvo antes de demostrar el óptimo. */
   completo: boolean
 }

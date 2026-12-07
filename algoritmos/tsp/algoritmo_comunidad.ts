@@ -1,3 +1,4 @@
+
 /**
  * =============================================================================
  *  PROBLEMA 3 · Algoritmo de la comunidad: HELD-KARP
@@ -8,17 +9,52 @@
  *    Sequencing Problems". Journal of the Society for Industrial and
  *    Applied Mathematics, 10(1), 196-210.
  *
- *  Idea:
+ *  IDEA GENERAL:
  *  - Utiliza programación dinámica para resolver el TSP.
  *  - Guarda la mejor distancia para visitar un grupo de destinos y terminar
  *    en un destino específico.
  *  - Reutiliza esos resultados para construir recorridos más grandes.
  *  - Al final agrega la distancia de regreso al punto de partida.
  *
- *  Complejidad:
- *  - Tiempo: O(n² · 2ⁿ).
+ *  COMPLEJIDAD DE LAS FUNCIONES:
+ *
+ *  1. resolver_held_karp():
+ *     O(n² · 2ⁿ).
+ *     Calcula las combinaciones de destinos, almacena sus mejores distancias
+ *     y reconstruye el recorrido óptimo.
+ *
+ *  2. distancia_manhattan() [función importada]:
+ *     O(1).
+ *     Calcula la distancia entre dos casillas mediante operaciones
+ *     aritméticas constantes.
+ *
+ *  3. exigir_instancia_valida() [función importada]:
+ *     O(n) esperado.
+ *     Comprueba que el inicio y los destinos sean válidos y que no existan
+ *     casillas repetidas.
+ *
+ *  COMPLEJIDAD DE LAS ETAPAS INTERNAS:
+ *
+ *  - Inicialización de las tablas dp y anterior:
+ *    O(n · 2ⁿ).
+ *
+ *  - Evaluación de combinaciones y transiciones:
+ *    O(n² · 2ⁿ).
+ *
+ *  - Selección del último destino:
+ *    O(n).
+ *
+ *  - Reconstrucción del recorrido:
+ *    O(n).
+ *
+ *  COMPLEJIDAD TOTAL:
+ *
+ *  O(n² · 2ⁿ).
  *
  *  Donde n representa la cantidad de destinos, sin contar el inicio.
+ *
+ *  La evaluación de combinaciones es la etapa que determina la complejidad
+ *  total del algoritmo.
  * =============================================================================
  */
 
