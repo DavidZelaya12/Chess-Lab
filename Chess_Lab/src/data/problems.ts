@@ -20,8 +20,8 @@ export const PROBLEMS: Problem[] = [
     status: 'draft',
     workspaceType: 'Tablero de 5×5 a 10×10',
     summary:
-      '¿Con cuántos colores se puede pintar el tablero sin que dos casillas que una reina conecta compartan color? Compara DSATUR con nuestro DSATUR-BA y su variante de n reinas.',
-    algorithm: 'DSATUR vs. DSATUR-BA y variante n-reinas',
+      '¿Con cuántos colores se puede pintar el tablero sin que dos casillas que una reina conecta compartan color? Compara DSATUR con nuestra coloración por grupos.',
+    algorithm: 'DSATUR vs. coloración por grupos',
   },
   {
     id: 3,

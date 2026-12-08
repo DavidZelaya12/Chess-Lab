@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { cn } from '../../lib/cn'
-import { formatInt, formatMs } from '../../lib/format'
+import { formatMs } from '../../lib/format'
 import {
   ALGORITHMS,
   ALGORITHM_INFO,
@@ -17,7 +17,7 @@ type ComparisonViewProps = {
   running: Algorithm[]
 }
 
-/** Los tres algoritmos con los mismos parámetros: tableros y tabla resumen. */
+/** Los dos algoritmos sobre el mismo tablero: tableros y tabla resumen. */
 export function ComparisonView({ n, results, running }: ComparisonViewProps) {
   const done = ALGORITHMS.flatMap((id) => results[id] ?? [])
   const fewest = done.length > 0 ? Math.min(...done.map((r) => r.numColores)) : null
@@ -30,21 +30,18 @@ export function ComparisonView({ n, results, running }: ComparisonViewProps) {
       cell: (r) => (
         <strong className={cn('font-display text-headline-sm', r.numColores === fewest ? 'text-primary' : 'text-text-primary')}>
           {r.numColores}
-          {isOptimal(r) && <span className="block text-body-sm">óptimo</span>}
         </strong>
       ),
     },
-    { label: 'Cota inferior LB', cell: (r) => r.cotaInferior ?? '—' },
+    { label: 'Cota inferior', cell: (r) => r.cotaInferior },
     { label: 'Tiempo', cell: (r) => formatMs(r.tiempoMs) },
-    { label: 'Nodos explorados', cell: (r) => formatInt(r.pasos) },
-    { label: 'Demostración', cell: (r) => <Code value={r.demostracion} /> },
-    { label: 'Alcance', cell: (r) => <Code value={r.alcance ?? '—'} /> },
+    { label: 'Óptimo demostrado', cell: (r) => (isOptimal(r) ? 'Sí' : 'No') },
     { label: 'Validador', cell: (r) => (r.verificacion.valida ? 'Válida' : <span className="text-error">Inválida</span>) },
   ]
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {ALGORITHMS.map((id) => {
           const result = results[id]
           const name = ALGORITHM_INFO[id].name
@@ -59,7 +56,6 @@ export function ComparisonView({ n, results, running }: ComparisonViewProps) {
               <ColorBoard
                 n={n}
                 colores={result?.colores ?? null}
-                queens={id === 'n_reinas'}
                 label={result ? `Coloración de ${name} en ${n}×${n}` : `${name}: sin solución todavía`}
                 className="p-1 sm:p-1"
               />
@@ -71,8 +67,8 @@ export function ComparisonView({ n, results, running }: ComparisonViewProps) {
       {widest && <ColorLegend colores={widest.colores} counted={false} />}
 
       <div className="overflow-x-auto rounded-lg bg-surface-container">
-        <table className="w-full min-w-[30rem] text-body-sm text-on-surface tabular">
-          <caption className="sr-only">Resumen de los tres algoritmos</caption>
+        <table className="w-full min-w-[20rem] text-body-sm text-on-surface tabular">
+          <caption className="sr-only">Resumen de los dos algoritmos</caption>
           <thead>
             <tr className="border-b border-surface-card-hover">
               <th scope="col" className="p-2 text-left text-label-sm uppercase text-text-muted">
@@ -111,8 +107,4 @@ export function ComparisonView({ n, results, running }: ComparisonViewProps) {
 function pendingText(id: Algorithm, running: Algorithm[]): string {
   if (!running.includes(id)) return 'sin resultado'
   return running[0] === id ? 'calculando…' : 'en cola…'
-}
-
-function Code({ value }: { value: string }) {
-  return <span className="font-mono text-[11px]">{value}</span>
 }

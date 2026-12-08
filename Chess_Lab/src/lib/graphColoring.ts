@@ -3,79 +3,46 @@
  * UI) en `algoritmos/coloracion_grafos/`.
  */
 import type {
-  Alcance,
-  Demostracion,
-} from '../../../algoritmos/coloracion_grafos/coloracion_grafos.ts'
-import type {
   ResultadoColoracion,
   VerificacionColoracion,
 } from '../../../algoritmos/coloracion_grafos/grafo.ts'
 
-export type { Alcance, Demostracion, VerificacionColoracion }
+export type { VerificacionColoracion }
 export { nombre_casilla } from '../../../algoritmos/conjunto_independiente/conjunto_independiente.ts'
 
 /**
- * - dsatur: DSATUR original (Brélaz), la referencia de la comunidad.
- * - dsatur_ba: nuestro algoritmo, DSATUR con retroceso acotado.
- * - n_reinas: variante donde el color 1 es una solución de las n reinas.
+ * - dsatur: DSATUR (Brélaz), la referencia de la comunidad.
+ * - por_grupos: nuestro algoritmo, que arma un color completo cada vez.
  */
-export type Algorithm = 'dsatur' | 'dsatur_ba' | 'n_reinas'
+export type Algorithm = 'dsatur' | 'por_grupos'
 export type SolveMode = Algorithm | 'comparar'
 
 export const ALGORITHM_INFO: Record<Algorithm, { name: string; detail: string }> = {
   dsatur: { name: 'DSATUR', detail: 'Algoritmo de la comunidad: voraz por saturación · O(V² + E)' },
-  dsatur_ba: { name: 'DSATUR-BA', detail: 'Nuestro algoritmo: clique inicial y retroceso con presupuesto L' },
-  n_reinas: { name: 'Variante n-reinas', detail: 'El color 1 es una solución de las n reinas, luego retroceso' },
+  por_grupos: { name: 'Por grupos', detail: 'Nuestro algoritmo: arma un color completo cada vez · O(V³)' },
 }
 
 /** Orden de ejecución, de los botones y de las columnas. */
-export const ALGORITHMS: Algorithm[] = ['dsatur', 'dsatur_ba', 'n_reinas']
+export const ALGORITHMS: Algorithm[] = ['dsatur', 'por_grupos']
 
 export type ColoringResult = ResultadoColoracion & {
-  /** LB; null en DSATUR, que no calcula cota inferior. */
-  cotaInferior: number | null
-  demostracion: Demostracion
-  /** null en DSATUR, que no demuestra nada. */
-  alcance: Alcance | null
+  /** Tamaño de una clique del grafo: ninguna coloración usa menos colores. */
+  cotaInferior: number
   verificacion: VerificacionColoracion
 }
 
-export const DEMOSTRACION_INFO: Record<Demostracion, string> = {
-  mejor_igual_LB: 'Óptimo: la solución alcanza la cota inferior.',
-  busqueda_agotada: 'Se recorrió todo el árbol sin agotar el presupuesto.',
-  no_demostrado: 'No se demostró que sea el óptimo.',
-}
-
-export const ALCANCE_INFO: Record<Alcance, string> = {
-  global: 'Vale para cualquier coloración del tablero.',
-  reinas_fijas: 'Solo vale con esa solución de n reinas como color 1.',
-}
-
-/** ¿El número de colores está demostrado como óptimo de todo el tablero? */
+/** El óptimo queda demostrado cuando los colores alcanzan la cota inferior. */
 export function isOptimal(result: ColoringResult): boolean {
-  return result.demostracion !== 'no_demostrado' && result.alcance === 'global'
+  return result.numColores === result.cotaInferior
 }
 
-export type Config = {
-  n: number
-  algoritmo: Algorithm
-  /** Presupuesto L de nodos. */
-  limiteNodos: number
-  usarClique: boolean
-}
+export type Config = { n: number; algoritmo: Algorithm }
 
-export const DEFAULT_CONFIG: Config = { n: 8, algoritmo: 'dsatur_ba', limiteNodos: 20_000, usarClique: true }
+export const DEFAULT_CONFIG: Config = { n: 8, algoritmo: 'por_grupos' }
 
 export const BOARD_SIZES = [5, 6, 7, 8, 9, 10]
-export const LIMIT_PRESETS = [1_000, 20_000, 100_000, 1_000_000]
-export const MAX_LIMIT = 100_000_000
 
-export type SolveRequest = {
-  n: number
-  modo: SolveMode
-  limiteNodos: number
-  usarClique: boolean
-}
+export type SolveRequest = { n: number; modo: SolveMode }
 
 export type GraphStats = { vertices: number; aristas: number; construccionMs: number }
 
@@ -88,8 +55,8 @@ export type SolveMessage =
  * Identifica los parámetros de un cálculo para saber si sus resultados siguen
  * vigentes. El algoritmo no entra: cada uno guarda su propio resultado.
  */
-export function configKey({ n, limiteNodos, usarClique }: Config): string {
-  return JSON.stringify([n, limiteNodos, usarClique])
+export function configKey({ n }: Config): string {
+  return String(n)
 }
 
 /**

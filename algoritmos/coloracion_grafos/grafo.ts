@@ -6,11 +6,12 @@
  *  Pregunta: ¿cuál es el menor número de colores con el que se pueden pintar
  *  los vértices de un grafo sin que dos vecinos compartan color?
  *
- *  Este archivo tiene lo que comparten los algoritmos: los generadores de
- *  grafos, el estado de una coloración parcial, el criterio de selección de
- *  DSATUR y el validador. Los algoritmos están aparte:
+ *  Este archivo tiene lo que no es propiamente un algoritmo de coloración o lo
+ *  que usa DSATUR por dentro: los generadores de grafos, el estado de una
+ *  coloración parcial, el criterio de selección de DSATUR, el validador y la
+ *  cota inferior. Los algoritmos están aparte:
  *    - algoritmo_comunidad.ts  DSATUR original (`resolver_dsatur`).
- *    - coloracion_grafos.ts    NUESTRO ALGORITMO, DSATUR-BA, y su variante.
+ *    - coloracion_grafos.ts    NUESTRO ALGORITMO, la coloración por grupos.
  *
  *  Grafo de reinas n×n (benchmark principal)
  *  - Vértice: cada casilla; casilla = fila·n + columna, con la fila 0 arriba.
@@ -42,8 +43,6 @@ export interface ResultadoColoracion {
   colores: number[]
   numColores: number
   tiempoMs: number
-  /** Nodos del árbol de búsqueda explorados (0 si el algoritmo no busca). */
-  pasos: number
 }
 
 export interface VerificacionColoracion {
@@ -133,11 +132,7 @@ function crear_aleatorio(semilla: number): () => number {
 export interface Estado {
   colores: number[]
   sinColorear: number
-  /**
-   * usos[v][c]: cuántos vecinos de v tienen el color c. Se guarda la cantidad
-   * y no un simple sí/no porque, al retroceder, quitar un color a un vecino no
-   * lo libera si otro vecino lo sigue usando.
-   */
+  /** usos[v][c]: cuántos vecinos de v tienen el color c (0 = c está libre para v). */
   usos: Int32Array[]
   /** saturacion[v]: cuántos colores DISTINTOS hay entre los vecinos de v. */
   saturacion: Int32Array
@@ -162,16 +157,6 @@ export function pintar(grafo: Grafo, estado: Estado, v: number, color: number): 
   for (const w of grafo.vecinos[v]) {
     // Solo sube la saturación si es la primera vez que w ve este color.
     if (estado.usos[w][color]++ === 0) estado.saturacion[w]++
-  }
-}
-
-/** Operación inversa de `pintar`, para el retroceso. O(g(v)). */
-export function despintar(grafo: Grafo, estado: Estado, v: number): void {
-  const color = estado.colores[v]
-  estado.colores[v] = 0
-  estado.sinColorear++
-  for (const w of grafo.vecinos[v]) {
-    if (--estado.usos[w][color] === 0) estado.saturacion[w]--
   }
 }
 
@@ -228,4 +213,30 @@ export function verificar_coloracion(grafo: Grafo, colores: number[]): Verificac
     }
   })
   return { valida: conflictos.length === 0 && sinColor.length === 0, conflictos, sinColor }
+}
+
+// --- Cota inferior (para medir, no colorea) -----------------------------------
+
+/**
+ * Clique golosa: empieza en el vértice de mayor grado y agrega, una y otra vez,
+ * el candidato de mayor grado que sea vecino de TODOS los ya elegidos. En
+ * empate gana el de menor índice. No garantiza la clique máxima, pero cualquier
+ * clique es una cota inferior válida y esta se calcula muy rápido.
+ * Complejidad: O(V² + E).
+ */
+export function clique_golosa(grafo: Grafo): number[] {
+  const grado = (v: number) => grafo.vecinos[v].length
+  const clique: number[] = []
+  // Al principio cualquier vértice es candidato.
+  let candidatos = grafo.vecinos.map((_, v) => v)
+  while (candidatos.length > 0) {
+    // Los candidatos van en orden creciente: solo gana un grado estrictamente mayor.
+    let elegido = candidatos[0]
+    for (const v of candidatos) if (grado(v) > grado(elegido)) elegido = v
+    clique.push(elegido)
+    // Sobreviven los que además son vecinos del recién elegido (él mismo sale).
+    const adyacentes = new Set(grafo.vecinos[elegido])
+    candidatos = candidatos.filter((v) => adyacentes.has(v))
+  }
+  return clique
 }
