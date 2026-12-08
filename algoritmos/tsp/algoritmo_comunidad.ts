@@ -9,68 +9,88 @@
  *    Applied Mathematics, 10(1), 196-210.
  *
  *  IDEA GENERAL:
- *  - Utiliza programación dinámica para resolver el TSP.
- *  - Guarda la mejor distancia para visitar un grupo de destinos y terminar
- *    en un destino específico.
+ *  - Resuelve el TSP mediante programación dinámica.
+ *  - Guarda la menor distancia para visitar un subconjunto de destinos
+ *    y terminar en un destino específico.
  *  - Reutiliza esos resultados para construir recorridos más grandes.
  *  - Al final agrega la distancia de regreso al punto de partida.
  *
- *  El algoritmo admite tableros desde 6×6 hasta 10×10.
- *  La cantidad de destinos permitida es de 0 a 12.
+ *  DEFINICIÓN DE TAMAÑOS:
+ *  - V = cantidad total de vértices: inicio + destinos.
+ *  - n = cantidad de destinos, sin contar el inicio.
+ *  - Por tanto, V = n + 1.
  *
- *  COMPLEJIDAD DE LAS FUNCIONES:
+ *  ESTRUCTURA DE DATOS:
+ *  - Utiliza una matriz de adyacencia ponderada de V × V.
+ *  - Construir la matriz: O(V²) tiempo y O(V²) espacio.
+ *  - Consultar matriz[i][j]: O(1) tiempo.
  *
- *  1. resolver_held_karp():
- *     O(n² · 2ⁿ).
- *     Calcula las combinaciones de destinos, almacena sus mejores distancias
- *     y reconstruye el recorrido óptimo.
+ *  COMPLEJIDAD:
  *
- *  2. distancia_manhattan() [función importada]:
- *     O(1).
- *     Calcula la distancia entre dos casillas mediante operaciones
- *     aritméticas constantes.
+ *  1. construir_matriz_adyacencia(): O(V²).
+ *     Calcula una vez la distancia entre cada par de vértices.
  *
- *  3. exigir_instancia_valida() [función importada]:
- *     O(n) esperado.
- *     Comprueba que el inicio y los destinos sean válidos y que no existan
- *     casillas repetidas.
+ *  2. resolver_held_karp(): O(n² · 2ⁿ), equivalente a O(V² · 2^V).
+ *     - Inicializar las tablas dp y anterior: O(n · 2ⁿ).
+ *     - Evaluar estados y transiciones: O(n² · 2ⁿ).
+ *     - Seleccionar el último destino y reconstruir la ruta: O(n).
  *
- *  COMPLEJIDAD DE LAS ETAPAS INTERNAS:
+ *  MEJOR Y PEOR CASO:
+ *  - Para n ≥ 1, ambos tienen el mismo orden Θ(V² · 2^V).
+ *  - El grafo es completo y el algoritmo recorre las máscaras y los estados
+ *    de programación dinámica; no depende de una poda que reduzca ramas.
+ *  - Si n = 0, resuelve el caso especial en O(1).
  *
- *  - Inicialización de las tablas dp y anterior:
- *    O(n · 2ⁿ).
- *
- *  - Evaluación de combinaciones y transiciones:
- *    O(n² · 2ⁿ).
- *
- *  - Selección del último destino:
- *    O(n).
- *
- *  - Reconstrucción del recorrido:
- *    O(n).
- *
- *  COMPLEJIDAD TOTAL:
- *
- *  O(n² · 2ⁿ).
- *
- *  Donde n representa la cantidad de destinos, sin contar el inicio.
- *
- *  El tamaño del tablero no modifica esta complejidad, ya que el algoritmo
- *  trabaja con la cantidad de destinos y sus distancias.
- *
- *  La evaluación de combinaciones es la etapa que determina la complejidad
- *  total del algoritmo.
+ *  La dimensión del tablero no determina estas complejidades. El algoritmo
+ *  trabaja con la cantidad de destinos y las distancias entre los vértices.
  * =============================================================================
  */
 
 import {
-  calcular_distancia_ruta,
   distancia_manhattan,
   exigir_instancia_valida,
   obtener_tamano_tablero,
   type InstanciaTSP,
   type ResultadoTSP,
 } from './tsp.ts'
+
+/** Matriz ponderada: matriz[i][j] contiene la distancia entre dos vértices. */
+type MatrizAdyacencia = number[][]
+
+/**
+ * Construye la matriz de adyacencia propia de Held-Karp.
+ *
+ * El índice 0 representa el inicio y los índices 1..n representan
+ * los destinos en el mismo orden recibido en la instancia.
+ * La matriz es simétrica porque la distancia Manhattan no es dirigida.
+ */
+function construir_matriz_adyacencia(
+  instancia: InstanciaTSP,
+): MatrizAdyacencia {
+  const vertices = [instancia.inicio, ...instancia.destinos]
+  const tamanoTablero = obtener_tamano_tablero(instancia)
+  const cantidadVertices = vertices.length
+
+  const matriz: MatrizAdyacencia = Array.from(
+    { length: cantidadVertices },
+    () => Array<number>(cantidadVertices).fill(0),
+  )
+
+  for (let i = 0; i < cantidadVertices; i++) {
+    for (let j = i + 1; j < cantidadVertices; j++) {
+      const distancia = distancia_manhattan(
+        vertices[i],
+        vertices[j],
+        tamanoTablero,
+      )
+
+      matriz[i][j] = distancia
+      matriz[j][i] = distancia
+    }
+  }
+
+  return matriz
+}
 
 /**
  * Resuelve el TSP utilizando programación dinámica Held-Karp.
@@ -99,7 +119,7 @@ export function resolver_held_karp(
 
   const destinos = instancia.destinos
   const n = destinos.length
-  const tamanoTablero = obtener_tamano_tablero(instancia)
+  const matriz = construir_matriz_adyacencia(instancia)
 
   let pasos = 0
 
@@ -121,10 +141,14 @@ export function resolver_held_karp(
     instancia.inicio,
   ]
 
-  const distanciaInicial = calcular_distancia_ruta(
-    rutaInicial,
-    tamanoTablero,
-  )
+  // La ruta de respaldo utiliza los índices 0, 1, ..., n y vuelve al 0.
+  let distanciaInicial = 0
+
+  for (let i = 0; i < n; i++) {
+    distanciaInicial += matriz[i][i + 1]
+  }
+
+  distanciaInicial += matriz[n][0]
 
   /**
    * Devuelve una ruta válida cuando se alcanza el límite de ejecución.
@@ -167,11 +191,7 @@ export function resolver_held_karp(
 
     const mascara = 1 << i
 
-    dp[mascara][i] = distancia_manhattan(
-      instancia.inicio,
-      destinos[i],
-      tamanoTablero,
-    )
+    dp[mascara][i] = matriz[0][i + 1]
 
     pasos++
   }
@@ -203,12 +223,7 @@ export function resolver_held_karp(
         const nuevaMascara = mascara | bitSiguiente
 
         const nuevaDistancia =
-          distanciaActual +
-          distancia_manhattan(
-            destinos[ultimo],
-            destinos[siguiente],
-            tamanoTablero,
-          )
+          distanciaActual + matriz[ultimo + 1][siguiente + 1]
 
         pasos++
 
@@ -232,12 +247,7 @@ export function resolver_held_karp(
     if (tiempo_agotado()) return devolver_pospuesta()
 
     const distanciaTotal =
-      dp[mascaraCompleta][ultimo] +
-      distancia_manhattan(
-        destinos[ultimo],
-        instancia.inicio,
-        tamanoTablero,
-      )
+      dp[mascaraCompleta][ultimo] + matriz[ultimo + 1][0]
 
     pasos++
 

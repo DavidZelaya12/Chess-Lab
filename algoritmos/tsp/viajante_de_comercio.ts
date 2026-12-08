@@ -4,20 +4,12 @@
  * =============================================================================
  *
  *  IDEA GENERAL:
- *  - Explora diferentes órdenes de visita de los destinos.
+ *  - Explora diferentes órdenes de visita de los destinos mediante
+ *    recursividad y backtracking.
  *  - Ordena las alternativas según el costo de sus aristas.
  *  - Prueba primero el destino más cercano.
  *  - Guarda la mejor ruta completa encontrada.
  *  - Descarta las ramas que no pueden mejorar la mejor solución.
- *
- *  FUNCIONAMIENTO:
- *  1. Calcular las distancias desde cada casilla hacia los destinos.
- *  2. Ordenar las alternativas de menor a mayor costo.
- *  3. Elegir un destino y agregarlo al recorrido actual.
- *  4. Continuar explorando mediante recursividad.
- *  5. Calcular una cota mínima para cada alternativa.
- *  6. Descartar la rama si su cota es igual o superior a la mejor distancia.
- *  7. Retroceder para probar otras alternativas.
  *
  *  CRITERIO DE PODA:
  *  Cota = Costo acumulado + distancia directa al inicio.
@@ -26,52 +18,45 @@
  *  cualquier recorrido que todavía tenga destinos pendientes costará como
  *  mínimo esa cota para completar el regreso al inicio.
  *
- *  TABLERO:
- *  - Admite tamaños desde 6×6 hasta 10×10.
- *  - La cantidad de destinos permitida es de 0 a 12.
- *  - Las distancias se calculan independientemente de Held-Karp.
+ *  DEFINICIÓN DE TAMAÑOS:
+ *  - V = cantidad total de vértices: inicio + destinos.
+ *  - n = cantidad de destinos, sin contar el inicio.
+ *  - Por tanto, V = n + 1.
  *
- *  LÍMITE DE EJECUCIÓN:
- *  - Puede recibir un límite de tiempo mediante las opciones.
- *  - En el benchmark se utilizará un máximo de 60 segundos.
- *  - Si alcanza el límite, devuelve una ruta válida y marca la ejecución
- *    como incompleta y pospuesta.
+ *  ESTRUCTURA DE DATOS:
+ *  - Utiliza su propia matriz de adyacencia ponderada de V × V.
+ *  - Construir la matriz: O(V²) tiempo y O(V²) espacio.
+ *  - Consultar matriz[i][j]: O(1) tiempo.
+ *  - Ordenar las alternativas de cada origen: O(V² · log V) tiempo total.
  *
- *  COMPLEJIDAD DE LAS FUNCIONES:
+ *  COMPLEJIDAD:
  *
- *  1. costo_arista_propia():
- *     O(1).
- *     Calcula la distancia Manhattan entre dos casillas.
+ *  1. costo_arista_propia(): O(1) por cálculo de distancia.
  *
- *  2. explorar() [función interna]:
- *     O(n · n!).
- *     Explora las diferentes ramas mediante recursividad. En el peor caso
- *     puede recorrer todas las permutaciones posibles de los destinos.
+ *  2. construir_matriz_adyacencia(): O(V²).
+ *     Calcula una vez la distancia entre cada par de vértices.
  *
- *  3. resolver_ramificacion_poda():
- *     O(n · n!).
- *     Prepara las alternativas, ejecuta la búsqueda y devuelve la mejor ruta.
+ *  3. Preparar ordenesPorOrigen: O(V² · log V).
+ *     Ordena los n destinos para cada uno de los V posibles orígenes.
  *
- *  4. exigir_instancia_valida() [función importada]:
- *     O(n) esperado.
- *     Comprueba que el inicio y los destinos sean válidos y que no existan
- *     casillas repetidas.
- *
- *  5. Ordenamiento de alternativas:
- *     O(n² log n).
- *     Ordena los destinos por costo de arista para cada posible casilla actual.
- *
- *  COMPLEJIDAD TOTAL:
- *
- *  O(n · n!).
- *
- *  Donde n representa la cantidad de destinos, sin contar el inicio.
+ *  4. explorar() / resolver_ramificacion_poda():
+ *     - Mejor escenario, si la poda descarta casi todas las ramas después
+ *       de encontrar una ruta completa: O(V² · log V), dominado por la
+ *       preparación de la matriz y el ordenamiento de alternativas.
+ *     - Peor escenario, si la poda no descarta ramas: O(n · n!), equivalente
+ *       a O(V!), porque puede explorar todos los órdenes de visita.
  *
  *  INDEPENDENCIA:
- *  - No utiliza programación dinámica.
- *  - No utiliza tablas de resultados parciales.
- *  - No importa ni utiliza funciones de Held-Karp.
- *  - Calcula sus propias distancias Manhattan.
+ *  - No utiliza programación dinámica ni tablas de Held-Karp.
+ *  - Construye su propia matriz y calcula sus propias distancias Manhattan.
+ *  - La matriz permite consultas O(1), pero no elimina el peor caso
+ *    factorial propio de la búsqueda por ramificación y poda.
+ *
+ *  TABLERO Y EJECUCIÓN:
+ *  - Admite tableros desde 6×6 hasta 10×10 y de 0 a 12 destinos.
+ *  - Puede recibir un límite de tiempo mediante las opciones.
+ *  - Si alcanza el límite, devuelve una ruta válida y marca la ejecución
+ *    como incompleta y pospuesta.
  * =============================================================================
  */
 
@@ -82,10 +67,15 @@ import {
   type ResultadoTSP,
 } from './tsp.ts'
 
+/** Matriz ponderada: matriz[i][j] contiene la distancia entre dos vértices. */
+type MatrizAdyacencia = number[][]
+
 /**
  * Calcula el costo de viajar de una casilla a otra.
  *
- * Esta función es independiente de la implementación de Held-Karp.
+ * Esta función se utiliza únicamente para construir la matriz propia
+ * de Ramificación y Poda. Después de construirla, las distancias se
+ * consultan directamente en la matriz.
  */
 function costo_arista_propia(
   origen: number,
@@ -102,6 +92,41 @@ function costo_arista_propia(
     Math.abs(filaOrigen - filaDestino) +
     Math.abs(columnaOrigen - columnaDestino)
   )
+}
+
+/**
+ * Construye la matriz de adyacencia propia de Ramificación y Poda.
+ *
+ * El índice 0 representa el inicio y los índices 1..n representan
+ * los destinos en el mismo orden recibido en la instancia.
+ * La matriz es simétrica porque la distancia Manhattan no es dirigida.
+ */
+function construir_matriz_adyacencia(
+  instancia: InstanciaTSP,
+): MatrizAdyacencia {
+  const vertices = [instancia.inicio, ...instancia.destinos]
+  const tamanoTablero = obtener_tamano_tablero(instancia)
+  const cantidadVertices = vertices.length
+
+  const matriz: MatrizAdyacencia = Array.from(
+    { length: cantidadVertices },
+    () => Array<number>(cantidadVertices).fill(0),
+  )
+
+  for (let i = 0; i < cantidadVertices; i++) {
+    for (let j = i + 1; j < cantidadVertices; j++) {
+      const costo = costo_arista_propia(
+        vertices[i],
+        vertices[j],
+        tamanoTablero,
+      )
+
+      matriz[i][j] = costo
+      matriz[j][i] = costo
+    }
+  }
+
+  return matriz
 }
 
 /**
@@ -129,7 +154,13 @@ export function resolver_ramificacion_poda(
 
   const destinos = instancia.destinos
   const cantidadDestinos = destinos.length
-  const tamanoTablero = obtener_tamano_tablero(instancia)
+  const matriz = construir_matriz_adyacencia(instancia)
+
+  // El índice 0 representa el inicio; el índice i + 1 representa destinos[i].
+  const indicePorCasilla = new Map<number, number>([
+    [instancia.inicio, 0],
+    ...destinos.map((destino, indice) => [destino, indice + 1] as const),
+  ])
 
   // Indica qué destinos ya fueron visitados.
   const visitados = Array<boolean>(cantidadDestinos).fill(false)
@@ -169,11 +200,14 @@ export function resolver_ramificacion_poda(
     let distancia = 0
 
     for (let i = 0; i < ruta.length - 1; i++) {
-      distancia += costo_arista_propia(
-        ruta[i],
-        ruta[i + 1],
-        tamanoTablero,
-      )
+      const indiceOrigen = indicePorCasilla.get(ruta[i])
+      const indiceDestino = indicePorCasilla.get(ruta[i + 1])
+
+      if (indiceOrigen === undefined || indiceDestino === undefined) {
+        throw new Error('La ruta contiene una casilla que no pertenece a la matriz.')
+      }
+
+      distancia += matriz[indiceOrigen][indiceDestino]
     }
 
     return distancia
@@ -223,20 +257,17 @@ export function resolver_ramificacion_poda(
   const origenes = [instancia.inicio, ...destinos]
 
   for (const origen of origenes) {
+    const indiceOrigen = indicePorCasilla.get(origen)
+
+    if (indiceOrigen === undefined) {
+      throw new Error('El origen no pertenece a la matriz de adyacencia.')
+    }
+
     const opciones = destinos.map((_, indice) => indice)
 
     opciones.sort((a, b) => {
-      const costoA = costo_arista_propia(
-        origen,
-        destinos[a],
-        tamanoTablero,
-      )
-
-      const costoB = costo_arista_propia(
-        origen,
-        destinos[b],
-        tamanoTablero,
-      )
+      const costoA = matriz[indiceOrigen][a + 1]
+      const costoB = matriz[indiceOrigen][b + 1]
 
       // Si los costos son iguales, se utiliza el índice de casilla
       // para mantener un orden determinista.
@@ -257,13 +288,14 @@ export function resolver_ramificacion_poda(
 
     // Si ya visitamos todos los destinos, cerrar el recorrido.
     if (rutaActual.length === cantidadDestinos) {
+      const indiceActual = indicePorCasilla.get(actual)
+
+      if (indiceActual === undefined) {
+        throw new Error('La casilla actual no pertenece a la matriz de adyacencia.')
+      }
+
       const distanciaTotal =
-        costoAcumulado +
-        costo_arista_propia(
-          actual,
-          instancia.inicio,
-          tamanoTablero,
-        )
+        costoAcumulado + matriz[indiceActual][0]
 
       pasos++
 
@@ -295,22 +327,20 @@ export function resolver_ramificacion_poda(
       const siguiente = destinos[indice]
 
       // Calcular el costo de agregar el siguiente destino.
+      const indiceActual = indicePorCasilla.get(actual)
+      const indiceSiguiente = indice + 1
+
+      if (indiceActual === undefined) {
+        throw new Error('La casilla actual no pertenece a la matriz de adyacencia.')
+      }
+
+      // Calcular el costo de agregar el siguiente destino mediante la matriz.
       const nuevoCosto =
-        costoAcumulado +
-        costo_arista_propia(
-          actual,
-          siguiente,
-          tamanoTablero,
-        )
+        costoAcumulado + matriz[indiceActual][indiceSiguiente]
 
       // Calcular una cota mínima para completar el recorrido.
       const cotaInferior =
-        nuevoCosto +
-        costo_arista_propia(
-          siguiente,
-          instancia.inicio,
-          tamanoTablero,
-        )
+        nuevoCosto + matriz[indiceSiguiente][0]
 
       /**
        * PODA:
