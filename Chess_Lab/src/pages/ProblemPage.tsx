@@ -6,6 +6,7 @@ import { useDocumentTitle } from '../lib/useDocumentTitle'
 import { NotFoundPage } from './NotFoundPage'
 import { Problem1Page } from './Problem1Page'
 import { Problem2Page } from './Problem2Page'
+import { Problem3Page } from './Problem3Page'
 
 /** Resuelve `/retos/:problemId`; un id inválido muestra la 404. */
 export function ProblemRoute() {
@@ -14,6 +15,7 @@ export function ProblemRoute() {
   if (!problem || String(problem.id) !== problemId) return <NotFoundPage />
   if (problem.id === 1) return <Problem1Page problem={problem} />
   if (problem.id === 2) return <Problem2Page problem={problem} />
+  if (problem.id === 3) return <Problem3Page problem={problem} />
   return <ProblemPage key={problem.id} problem={problem} />
 }
 
