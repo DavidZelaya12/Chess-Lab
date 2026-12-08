@@ -5,13 +5,17 @@ import {
   type Algorithm,
   type TspSolverResult,
 } from '../../lib/tsp'
-import { nombre_casilla } from '../../../../algoritmos/tsp/tsp'
+import {
+  nombre_casilla,
+  LIMITE_EJECUCION_MS,
+} from '../../../../algoritmos/tsp/tsp'
 import { Icon } from '../ui/Icon'
 
 type TspResultsPanelProps = {
   algorithm: Algorithm
   result: TspSolverResult | undefined
   pending: boolean
+  tamanoTablero: number
 }
 
 /** Estadísticas y validación del recorrido obtenido por un algoritmo TSP. */
@@ -19,7 +23,10 @@ export function TspResultsPanel({
   algorithm,
   result,
   pending,
+  tamanoTablero,
 }: TspResultsPanelProps) {
+  const limiteSegundos = LIMITE_EJECUCION_MS / 1000
+
   return (
     <section
       aria-labelledby={`tsp-results-${algorithm}`}
@@ -40,7 +47,6 @@ export function TspResultsPanel({
         </p>
       ) : (
         <>
-          {/* Estadísticas principales */}
           <dl className="grid grid-cols-2 gap-1.5">
             <Stat
               label="Distancia total"
@@ -76,13 +82,15 @@ export function TspResultsPanel({
               </h3>
 
               <span className="font-mono text-body-sm text-primary">
-                {result.ruta.length - 2} destinos
+                {Math.max(0, result.ruta.length - 2)} destinos
               </span>
             </div>
 
             <p className="break-words font-mono text-body-sm leading-relaxed text-text-primary">
               {result.ruta
-                .map((casilla) => nombre_casilla(casilla).toUpperCase())
+                .map((casilla) =>
+                  nombre_casilla(casilla, tamanoTablero).toUpperCase(),
+                )
                 .join(' → ')}
             </p>
 
@@ -99,23 +107,42 @@ export function TspResultsPanel({
 
             <div className="flex items-center gap-1.5">
               <Icon
-                name={result.completo ? 'verified' : 'warning'}
+                name={
+                  result.pospuesta
+                    ? 'schedule'
+                    : result.completo
+                      ? 'verified'
+                      : 'warning'
+                }
                 filled
                 className={cn(
                   'text-[19px]',
-                  result.completo ? 'text-primary' : 'text-error',
+                  result.pospuesta
+                    ? 'text-error'
+                    : result.completo
+                      ? 'text-primary'
+                      : 'text-error',
                 )}
               />
 
               <span className="text-body-sm text-on-surface">
-                {result.completo
-                  ? 'Búsqueda completada: óptimo demostrado.'
-                  : 'Búsqueda incompleta: no se ha demostrado el óptimo.'}
+                {result.pospuesta
+                  ? `POSPUESTA: alcanzó el límite de ${limiteSegundos} segundos.`
+                  : result.completo
+                    ? 'Búsqueda completada: óptimo demostrado.'
+                    : 'Búsqueda incompleta: no se ha demostrado el óptimo.'}
               </span>
             </div>
+
+            {result.pospuesta && (
+              <p className="text-body-sm text-text-muted">
+                Se conserva el recorrido encontrado, pero no se garantiza
+                que sea la solución óptima. La ejecución se detuvo para
+                respetar el límite de tiempo.
+              </p>
+            )}
           </div>
 
-          {/* Validación independiente del recorrido */}
           <Validation result={result} />
         </>
       )}
@@ -123,7 +150,6 @@ export function TspResultsPanel({
   )
 }
 
-/** Tarjeta individual de estadística. */
 function Stat({
   label,
   value,
@@ -154,7 +180,6 @@ function Stat({
   )
 }
 
-/** Comprueba que la ruta respete las reglas del problema. */
 function Validation({ result }: { result: TspSolverResult }) {
   const { valida, errores } = result.verificacion
 

@@ -81,9 +81,16 @@ export type SolveMessage =
  *
  * El orden de selección de los destinos no afecta al problema,
  * por lo que se ordenan antes de generar la clave.
+ *
+ * También se incluye el tamaño del tablero para diferenciar
+ * instancias que utilizan dimensiones distintas.
  */
 export function configKey(instancia: InstanciaTSP): string {
   const destinosOrdenados = [...instancia.destinos].sort((a, b) => a - b)
 
-  return JSON.stringify([instancia.inicio, destinosOrdenados])
+  return JSON.stringify([
+    instancia.tamanoTablero ?? 8,
+    instancia.inicio,
+    destinosOrdenados,
+  ])
 }

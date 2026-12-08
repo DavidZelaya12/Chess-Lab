@@ -10,7 +10,9 @@
  *  Responsabilidades:
  *  - Recibir la instancia del TSP.
  *  - Ejecutar Held-Karp o Ramificación y Poda.
+ *  - Aplicar un límite de 25 segundos por algoritmo.
  *  - Verificar los recorridos obtenidos.
+ *  - Identificar las ejecuciones pospuestas.
  *  - Enviar los resultados a React.
  *
  *  Cancelar un cálculo = terminar el Web Worker.
@@ -19,7 +21,10 @@
 
 import { resolver_held_karp } from '../../../algoritmos/tsp/algoritmo_comunidad.ts'
 import { resolver_ramificacion_poda } from '../../../algoritmos/tsp/viajante_de_comercio.ts'
-import { verificar_resultado } from '../../../algoritmos/tsp/tsp.ts'
+import {
+  LIMITE_EJECUCION_MS,
+  verificar_resultado,
+} from '../../../algoritmos/tsp/tsp.ts'
 
 import {
   ALGORITHMS,
@@ -43,12 +48,19 @@ scope.onmessage = (event: MessageEvent<SolveRequest>) => {
   /**
    * Relaciona cada algoritmo con su función correspondiente.
    *
-   * Ambos reciben exactamente la misma instancia.
-   * Cada uno conserva su propia implementación independiente.
+   * Ambos reciben exactamente la misma instancia y el mismo límite
+   * de ejecución, pero conservan implementaciones independientes.
    */
   const resolver: Record<Algorithm, () => ResultadoTSP> = {
-    comunidad: () => resolver_held_karp(instancia),
-    nuestro: () => resolver_ramificacion_poda(instancia),
+    comunidad: () =>
+      resolver_held_karp(instancia, {
+        limiteMs: LIMITE_EJECUCION_MS,
+      }),
+
+    nuestro: () =>
+      resolver_ramificacion_poda(instancia, {
+        limiteMs: LIMITE_EJECUCION_MS,
+      }),
   }
 
   try {
@@ -56,7 +68,7 @@ scope.onmessage = (event: MessageEvent<SolveRequest>) => {
     for (const algoritmo of ALGORITHMS) {
       if (modo !== 'ambos' && modo !== algoritmo) continue
 
-      // Resolver la instancia con el algoritmo correspondiente.
+      // Resolver la instancia con el límite de tiempo establecido.
       const resultado = resolver[algoritmo]()
 
       // Comprobar que la ruta visite todos los destinos y regrese al inicio.
@@ -73,7 +85,7 @@ scope.onmessage = (event: MessageEvent<SolveRequest>) => {
         verificacion,
       }
 
-      // Enviar el resultado a React.
+      // Enviar el resultado, incluso si la búsqueda quedó pospuesta.
       send({
         type: 'resultado',
         algoritmo,

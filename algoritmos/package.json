@@ -7,6 +7,7 @@
     "benchmark:conjunto": "node conjunto_independiente/benchmark.ts",
     "benchmark:coloracion": "node coloracion_grafos/benchmark.ts",
     "test:coloracion": "node --test coloracion_grafos/pruebas.test.ts",
+    "benchmark:tsp": "node --experimental-strip-types tsp/benchmark.ts",
     "test:tsp": "node --experimental-strip-types --test tsp/pruebas.test.ts"
   }
 }

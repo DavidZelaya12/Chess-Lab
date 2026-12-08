@@ -1,4 +1,3 @@
-
 /**
  * =============================================================================
  *  PROBLEMA 3 · Algoritmo de la comunidad: HELD-KARP
@@ -15,6 +14,9 @@
  *    en un destino específico.
  *  - Reutiliza esos resultados para construir recorridos más grandes.
  *  - Al final agrega la distancia de regreso al punto de partida.
+ *
+ *  El algoritmo admite tableros desde 6×6 hasta 10×10.
+ *  La cantidad de destinos permitida es de 0 a 12.
  *
  *  COMPLEJIDAD DE LAS FUNCIONES:
  *
@@ -53,14 +55,19 @@
  *
  *  Donde n representa la cantidad de destinos, sin contar el inicio.
  *
+ *  El tamaño del tablero no modifica esta complejidad, ya que el algoritmo
+ *  trabaja con la cantidad de destinos y sus distancias.
+ *
  *  La evaluación de combinaciones es la etapa que determina la complejidad
  *  total del algoritmo.
  * =============================================================================
  */
 
 import {
+  calcular_distancia_ruta,
   distancia_manhattan,
   exigir_instancia_valida,
+  obtener_tamano_tablero,
   type InstanciaTSP,
   type ResultadoTSP,
 } from './tsp.ts'
@@ -72,16 +79,72 @@ import {
  * 1. Salir del inicio.
  * 2. Visitar los destinos indicados por la máscara.
  * 3. Terminar en un destino específico.
+ *
+ * Si se proporciona un límite de tiempo y se alcanza, devuelve una ruta
+ * válida, pero indica que la búsqueda quedó pospuesta.
  */
 export function resolver_held_karp(
   instancia: InstanciaTSP,
+  opciones: { limiteMs?: number } = {},
 ): ResultadoTSP {
   const inicioTiempo = performance.now()
 
   exigir_instancia_valida(instancia)
 
+  const limiteMs = opciones.limiteMs ?? Infinity
+
+  if (limiteMs < 0 || Number.isNaN(limiteMs)) {
+    throw new RangeError('El límite de tiempo debe ser un número no negativo.')
+  }
+
   const destinos = instancia.destinos
   const n = destinos.length
+  const tamanoTablero = obtener_tamano_tablero(instancia)
+
+  let pasos = 0
+
+  // CASO ESPECIAL: si no hay destinos, el recorrido es el inicio y su regreso.
+  if (n === 0) {
+    return {
+      ruta: [instancia.inicio, instancia.inicio],
+      distancia: 0,
+      tiempoMs: performance.now() - inicioTiempo,
+      pasos: 0,
+      completo: true,
+    }
+  }
+
+  // Se prepara una ruta válida por si se alcanza el límite de tiempo.
+  const rutaInicial = [
+    instancia.inicio,
+    ...destinos,
+    instancia.inicio,
+  ]
+
+  const distanciaInicial = calcular_distancia_ruta(
+    rutaInicial,
+    tamanoTablero,
+  )
+
+  /**
+   * Devuelve una ruta válida cuando se alcanza el límite de ejecución.
+   * La ruta inicial no necesariamente es óptima.
+   */
+  function devolver_pospuesta(): ResultadoTSP {
+    return {
+      ruta: rutaInicial,
+      distancia: distanciaInicial,
+      tiempoMs: performance.now() - inicioTiempo,
+      pasos,
+      completo: false,
+      pospuesta: true,
+    }
+  }
+
+  // Comprueba si se alcanzó el límite de tiempo establecido.
+  function tiempo_agotado(): boolean {
+    return performance.now() - inicioTiempo >= limiteMs
+  }
 
   // Cada combinación de destinos se representa mediante una máscara binaria.
   const totalMascaras = 1 << n
@@ -98,15 +161,16 @@ export function resolver_held_karp(
     () => Array<number>(n).fill(-1),
   )
 
-  let pasos = 0
-
   // PASO 1: calcular las distancias desde el inicio hacia cada destino.
   for (let i = 0; i < n; i++) {
+    if (tiempo_agotado()) return devolver_pospuesta()
+
     const mascara = 1 << i
 
     dp[mascara][i] = distancia_manhattan(
       instancia.inicio,
       destinos[i],
+      tamanoTablero,
     )
 
     pasos++
@@ -114,7 +178,11 @@ export function resolver_held_karp(
 
   // PASO 2: construir recorridos parciales cada vez más grandes.
   for (let mascara = 1; mascara < totalMascaras; mascara++) {
+    if (tiempo_agotado()) return devolver_pospuesta()
+
     for (let ultimo = 0; ultimo < n; ultimo++) {
+      if (tiempo_agotado()) return devolver_pospuesta()
+
       const bitUltimo = 1 << ultimo
 
       // El destino final debe estar incluido en la máscara.
@@ -126,6 +194,8 @@ export function resolver_held_karp(
 
       // Intentar agregar cada destino que todavía no se ha visitado.
       for (let siguiente = 0; siguiente < n; siguiente++) {
+        if (tiempo_agotado()) return devolver_pospuesta()
+
         const bitSiguiente = 1 << siguiente
 
         if ((mascara & bitSiguiente) !== 0) continue
@@ -134,7 +204,11 @@ export function resolver_held_karp(
 
         const nuevaDistancia =
           distanciaActual +
-          distancia_manhattan(destinos[ultimo], destinos[siguiente])
+          distancia_manhattan(
+            destinos[ultimo],
+            destinos[siguiente],
+            tamanoTablero,
+          )
 
         pasos++
 
@@ -155,9 +229,15 @@ export function resolver_held_karp(
 
   // Buscar cuál destino permite regresar al inicio con menor distancia.
   for (let ultimo = 0; ultimo < n; ultimo++) {
+    if (tiempo_agotado()) return devolver_pospuesta()
+
     const distanciaTotal =
       dp[mascaraCompleta][ultimo] +
-      distancia_manhattan(destinos[ultimo], instancia.inicio)
+      distancia_manhattan(
+        destinos[ultimo],
+        instancia.inicio,
+        tamanoTablero,
+      )
 
     pasos++
 
@@ -178,6 +258,8 @@ export function resolver_held_karp(
   let ultimoActual = mejorUltimo
 
   while (ultimoActual !== -1) {
+    if (tiempo_agotado()) return devolver_pospuesta()
+
     ordenInverso.push(destinos[ultimoActual])
 
     const ultimoAnterior = anterior[mascaraActual][ultimoActual]

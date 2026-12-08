@@ -26,6 +26,17 @@
  *  cualquier recorrido que todavía tenga destinos pendientes costará como
  *  mínimo esa cota para completar el regreso al inicio.
  *
+ *  TABLERO:
+ *  - Admite tamaños desde 6×6 hasta 10×10.
+ *  - La cantidad de destinos permitida es de 0 a 12.
+ *  - Las distancias se calculan independientemente de Held-Karp.
+ *
+ *  LÍMITE DE EJECUCIÓN:
+ *  - Puede recibir un límite de tiempo mediante las opciones.
+ *  - En el benchmark se utilizará un máximo de 60 segundos.
+ *  - Si alcanza el límite, devuelve una ruta válida y marca la ejecución
+ *    como incompleta y pospuesta.
+ *
  *  COMPLEJIDAD DE LAS FUNCIONES:
  *
  *  1. costo_arista_propia():
@@ -66,7 +77,7 @@
 
 import {
   exigir_instancia_valida,
-  TAMANO_TABLERO,
+  obtener_tamano_tablero,
   type InstanciaTSP,
   type ResultadoTSP,
 } from './tsp.ts'
@@ -76,12 +87,16 @@ import {
  *
  * Esta función es independiente de la implementación de Held-Karp.
  */
-function costo_arista_propia(origen: number, destino: number): number {
-  const filaOrigen = Math.floor(origen / TAMANO_TABLERO)
-  const columnaOrigen = origen % TAMANO_TABLERO
+function costo_arista_propia(
+  origen: number,
+  destino: number,
+  tamanoTablero: number,
+): number {
+  const filaOrigen = Math.floor(origen / tamanoTablero)
+  const columnaOrigen = origen % tamanoTablero
 
-  const filaDestino = Math.floor(destino / TAMANO_TABLERO)
-  const columnaDestino = destino % TAMANO_TABLERO
+  const filaDestino = Math.floor(destino / tamanoTablero)
+  const columnaDestino = destino % tamanoTablero
 
   return (
     Math.abs(filaOrigen - filaDestino) +
@@ -94,16 +109,27 @@ function costo_arista_propia(origen: number, destino: number): number {
  *
  * Explora primero las alternativas con menor costo de arista y
  * descarta las ramas que no pueden mejorar la mejor ruta encontrada.
+ *
+ * Si se proporciona un límite de tiempo y se alcanza, devuelve una ruta
+ * válida, pero indica que la búsqueda quedó pospuesta.
  */
 export function resolver_ramificacion_poda(
   instancia: InstanciaTSP,
+  opciones: { limiteMs?: number } = {},
 ): ResultadoTSP {
   const inicioTiempo = performance.now()
 
   exigir_instancia_valida(instancia)
 
+  const limiteMs = opciones.limiteMs ?? Infinity
+
+  if (limiteMs < 0 || Number.isNaN(limiteMs)) {
+    throw new RangeError('El límite de tiempo debe ser un número no negativo.')
+  }
+
   const destinos = instancia.destinos
   const cantidadDestinos = destinos.length
+  const tamanoTablero = obtener_tamano_tablero(instancia)
 
   // Indica qué destinos ya fueron visitados.
   const visitados = Array<boolean>(cantidadDestinos).fill(false)
@@ -119,6 +145,73 @@ export function resolver_ramificacion_poda(
   let pasos = 0
   let podas = 0
 
+  // Indica si se alcanzó el límite de tiempo.
+  let tiempoAgotado = false
+
+  /**
+   * Comprueba si se alcanzó el límite de ejecución.
+   */
+  function tiempo_agotado(): boolean {
+    if (tiempoAgotado) return true
+
+    if (performance.now() - inicioTiempo >= limiteMs) {
+      tiempoAgotado = true
+    }
+
+    return tiempoAgotado
+  }
+
+  /**
+   * Calcula la distancia de una ruta utilizando exclusivamente
+   * el cálculo de aristas de nuestro algoritmo.
+   */
+  function calcular_distancia_propia(ruta: number[]): number {
+    let distancia = 0
+
+    for (let i = 0; i < ruta.length - 1; i++) {
+      distancia += costo_arista_propia(
+        ruta[i],
+        ruta[i + 1],
+        tamanoTablero,
+      )
+    }
+
+    return distancia
+  }
+
+  /**
+   * Devuelve una ruta válida si se alcanza el límite.
+   *
+   * Si ya se encontró una solución completa, conserva la mejor.
+   * Si todavía no se encontró ninguna, utiliza el orden original
+   * de los destinos como recorrido válido de respaldo.
+   */
+  function devolver_pospuesta(): ResultadoTSP {
+    const rutaRespaldo = [
+      instancia.inicio,
+      ...destinos,
+      instancia.inicio,
+    ]
+
+    const tieneMejorRuta = mejorRuta.length > 0
+
+    const ruta = tieneMejorRuta ? mejorRuta : rutaRespaldo
+
+    const distancia = tieneMejorRuta
+      ? mejorDistancia
+      : calcular_distancia_propia(ruta)
+
+    return {
+      ruta,
+      distancia,
+      tiempoMs: performance.now() - inicioTiempo,
+      pasos,
+      podas,
+      completo: false,
+      pospuesta: true,
+    }
+  }
+
   /**
    * Prepara las alternativas de cada casilla.
    *
@@ -133,8 +226,17 @@ export function resolver_ramificacion_poda(
     const opciones = destinos.map((_, indice) => indice)
 
     opciones.sort((a, b) => {
-      const costoA = costo_arista_propia(origen, destinos[a])
-      const costoB = costo_arista_propia(origen, destinos[b])
+      const costoA = costo_arista_propia(
+        origen,
+        destinos[a],
+        tamanoTablero,
+      )
+
+      const costoB = costo_arista_propia(
+        origen,
+        destinos[b],
+        tamanoTablero,
+      )
 
       // Si los costos son iguales, se utiliza el índice de casilla
       // para mantener un orden determinista.
@@ -151,11 +253,17 @@ export function resolver_ramificacion_poda(
    * costoAcumulado: distancia recorrida hasta el momento.
    */
   function explorar(actual: number, costoAcumulado: number): void {
+    if (tiempo_agotado()) return
+
     // Si ya visitamos todos los destinos, cerrar el recorrido.
     if (rutaActual.length === cantidadDestinos) {
       const distanciaTotal =
         costoAcumulado +
-        costo_arista_propia(actual, instancia.inicio)
+        costo_arista_propia(
+          actual,
+          instancia.inicio,
+          tamanoTablero,
+        )
 
       pasos++
 
@@ -179,6 +287,8 @@ export function resolver_ramificacion_poda(
     if (!opciones) return
 
     for (const indice of opciones) {
+      if (tiempo_agotado()) return
+
       // Ignorar destinos que ya fueron visitados.
       if (visitados[indice]) continue
 
@@ -187,12 +297,20 @@ export function resolver_ramificacion_poda(
       // Calcular el costo de agregar el siguiente destino.
       const nuevoCosto =
         costoAcumulado +
-        costo_arista_propia(actual, siguiente)
+        costo_arista_propia(
+          actual,
+          siguiente,
+          tamanoTablero,
+        )
 
       // Calcular una cota mínima para completar el recorrido.
       const cotaInferior =
         nuevoCosto +
-        costo_arista_propia(siguiente, instancia.inicio)
+        costo_arista_propia(
+          siguiente,
+          instancia.inicio,
+          tamanoTablero,
+        )
 
       /**
        * PODA:
@@ -215,11 +333,18 @@ export function resolver_ramificacion_poda(
       // Retroceder para probar otras alternativas.
       rutaActual.pop()
       visitados[indice] = false
+
+      if (tiempoAgotado) return
     }
   }
 
   // Iniciar la búsqueda desde la casilla inicial.
   explorar(instancia.inicio, 0)
+
+  // Si se alcanzó el límite, devolver el mejor resultado válido disponible.
+  if (tiempoAgotado) {
+    return devolver_pospuesta()
+  }
 
   return {
     ruta: mejorRuta,

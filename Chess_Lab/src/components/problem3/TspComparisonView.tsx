@@ -8,7 +8,8 @@ import {
   type Algorithm,
   type TspSolverResult,
 } from '../../lib/tsp'
-import { TspBoard } from './TspBoard'
+import { LIMITE_EJECUCION_MS } from '../../../../algoritmos/tsp/tsp'
+import { TspDynamicBoard } from './TspDynamicBoard'
 
 type TspComparisonViewProps = {
   inicio: number
@@ -16,6 +17,7 @@ type TspComparisonViewProps = {
   results: Partial<Record<Algorithm, TspSolverResult>>
   running: Algorithm[]
   onSquareClick?: (casilla: number) => void
+  tamanoTablero: number
 }
 
 /** Muestra los recorridos y compara los resultados de ambos algoritmos TSP. */
@@ -25,6 +27,7 @@ export function TspComparisonView({
   results,
   running,
   onSquareClick,
+  tamanoTablero,
 }: TspComparisonViewProps) {
   const comunidad = results.comunidad
   const nuestro = results.nuestro
@@ -42,6 +45,12 @@ export function TspComparisonView({
     comunidad.completo &&
     nuestro.completo &&
     comunidad.distancia !== nuestro.distancia
+
+  const hayPospuestas =
+    comunidad?.pospuesta === true ||
+    nuestro?.pospuesta === true
+
+  const limiteSegundos = LIMITE_EJECUCION_MS / 1000
 
   const rows: {
     label: string
@@ -71,8 +80,20 @@ export function TspComparisonView({
     {
       label: 'Estado de búsqueda',
       cell: (result) => (
-        <span className={result.completo ? 'text-primary' : 'text-error'}>
-          {result.completo ? 'Óptimo demostrado' : 'Búsqueda incompleta'}
+        <span
+          className={
+            result.pospuesta
+              ? 'text-error'
+              : result.completo
+                ? 'text-primary'
+                : 'text-text-muted'
+          }
+        >
+          {result.pospuesta
+            ? 'POSPUESTA'
+            : result.completo
+              ? 'Óptimo demostrado'
+              : 'Búsqueda incompleta'}
         </span>
       ),
     },
@@ -110,10 +131,11 @@ export function TspComparisonView({
                 </span>
               </h3>
 
-              <TspBoard
+              <TspDynamicBoard
                 inicio={inicio}
                 destinos={destinos}
                 ruta={result?.ruta}
+                tamanoTablero={tamanoTablero}
                 label={
                   result
                     ? `Recorrido de ${name}`
@@ -124,10 +146,19 @@ export function TspComparisonView({
               />
 
               {result && (
-                <p className="text-body-sm text-text-muted">
-                  {result.completo
-                    ? 'Recorrido completo: se demostró la distancia óptima.'
-                    : 'El recorrido no demuestra todavía el óptimo.'}
+                <p
+                  className={cn(
+                    'text-body-sm',
+                    result.pospuesta
+                      ? 'text-error'
+                      : 'text-text-muted',
+                  )}
+                >
+                  {result.pospuesta
+                    ? `POSPUESTA: alcanzó el límite de ${limiteSegundos} segundos. La ruta es válida, pero no se demostró el óptimo.`
+                    : result.completo
+                      ? 'Recorrido completo: se demostró la distancia óptima.'
+                      : 'El recorrido no demuestra todavía el óptimo.'}
                 </p>
               )}
             </li>
@@ -151,14 +182,20 @@ export function TspComparisonView({
           role="status"
           className={cn(
             'rounded-lg bg-surface-container p-2.5 text-body-sm',
-            coinciden ? 'text-primary' : 'text-error',
+            coinciden
+              ? 'text-primary'
+              : noCoinciden
+                ? 'text-error'
+                : 'text-text-primary',
           )}
         >
           {coinciden
             ? `Coincidencia: ambos algoritmos encontraron la misma distancia óptima (${formatInt(comunidad.distancia)} unidades).`
             : noCoinciden
               ? 'Los algoritmos completaron la búsqueda, pero sus distancias no coinciden. Se debe revisar la implementación.'
-              : 'Al menos uno de los algoritmos no ha demostrado el óptimo.'}
+              : hayPospuestas
+                ? `Comparación parcial: uno o ambos algoritmos alcanzaron el límite de ${limiteSegundos} segundos. Sus recorridos son válidos, pero no se demostró el óptimo.`
+                : 'Al menos uno de los algoritmos no ha demostrado el óptimo.'}
         </p>
       )}
 

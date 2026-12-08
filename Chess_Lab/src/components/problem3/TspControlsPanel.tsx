@@ -6,7 +6,13 @@ import {
   type SolveMode,
 } from '../../lib/tsp'
 import type { SolverStatus } from '../../lib/useTspSolver'
-import { MAX_DESTINOS, nombre_casilla } from '../../../../algoritmos/tsp/tsp'
+import {
+  MIN_TAMANO_TABLERO,
+  MAX_TAMANO_TABLERO,
+  MIN_DESTINOS,
+  MAX_DESTINOS,
+  nombre_casilla,
+} from '../../../../algoritmos/tsp/tsp'
 import { Button } from '../ui/Button'
 import { Icon } from '../ui/Icon'
 
@@ -15,12 +21,14 @@ export type SelectionMode = 'inicio' | 'destino'
 type TspControlsPanelProps = {
   inicio: number
   destinos: number[]
+  tamanoTablero: number
   selectionMode: SelectionMode
   modo: SolveMode
   status: SolverStatus
   running: Algorithm[]
   elapsedMs: number
   error: string | null
+  onTamanoTableroChange: (tamano: number) => void
   onSelectionModeChange: (mode: SelectionMode) => void
   onModeChange: (mode: SolveMode) => void
   onRun: () => void
@@ -30,16 +38,23 @@ type TspControlsPanelProps = {
   onReset: () => void
 }
 
+const BOARD_SIZES = Array.from(
+  { length: MAX_TAMANO_TABLERO - MIN_TAMANO_TABLERO + 1 },
+  (_, index) => MIN_TAMANO_TABLERO + index,
+)
+
 /** Configuración de la instancia y ejecución de los algoritmos TSP. */
 export function TspControlsPanel({
   inicio,
   destinos,
+  tamanoTablero,
   selectionMode,
   modo,
   status,
   running,
   elapsedMs,
   error,
+  onTamanoTableroChange,
   onSelectionModeChange,
   onModeChange,
   onRun,
@@ -49,7 +64,10 @@ export function TspControlsPanel({
   onReset,
 }: TspControlsPanelProps) {
   const busy = status === 'running'
-  const canRun = destinos.length > 0 && destinos.length <= MAX_DESTINOS
+
+  const canRun =
+    destinos.length >= MIN_DESTINOS &&
+    destinos.length <= MAX_DESTINOS
 
   const modeOptions: {
     id: SolveMode
@@ -107,6 +125,41 @@ export function TspControlsPanel({
         disabled={busy}
         className="flex min-w-0 flex-col gap-3 disabled:opacity-60"
       >
+        {/* Tamaño del tablero: mismo selector que el Problema 1. */}
+        <div className="flex flex-col gap-1.5">
+          <h3 className="font-display text-label-md text-text-primary">
+            Tamaño del tablero
+          </h3>
+
+          <div
+            role="group"
+            aria-label="Tamaño del tablero"
+            className="flex gap-1 rounded-lg bg-surface-container-lowest p-1"
+          >
+            {BOARD_SIZES.map((size) => (
+              <button
+                key={size}
+                type="button"
+                aria-pressed={size === tamanoTablero}
+                aria-label={`Tablero ${size}×${size}`}
+                onClick={() => onTamanoTableroChange(size)}
+                className={cn(
+                  'flex min-h-10 flex-1 items-center justify-center rounded-md text-label-md tabular transition-colors',
+                  size === tamanoTablero
+                    ? 'bg-primary-container text-on-primary'
+                    : 'text-on-surface-variant enabled:hover:bg-surface-card-hover enabled:hover:text-text-primary',
+                )}
+              >
+                {size}
+              </button>
+            ))}
+          </div>
+
+          <p className="text-body-sm text-text-muted">
+            Selecciona un tablero entre 6×6 y 10×10.
+          </p>
+        </div>
+
         {/* Selección de casilla inicial y destinos */}
         <div className="flex flex-col gap-1.5">
           <h3 className="font-display text-label-md text-text-primary">
@@ -148,8 +201,9 @@ export function TspControlsPanel({
             <span className="text-label-sm uppercase text-text-muted">
               Punto de partida y regreso
             </span>
+
             <span className="font-display text-headline-sm text-text-primary">
-              {nombre_casilla(inicio).toUpperCase()}
+              {nombre_casilla(inicio, tamanoTablero).toUpperCase()}
             </span>
           </div>
 
@@ -170,7 +224,7 @@ export function TspControlsPanel({
 
           {destinos.length === 0 ? (
             <p className="rounded-lg bg-surface-container p-3 text-center text-body-sm text-text-muted">
-              Todavía no has seleccionado destinos.
+              No hay destinos seleccionados. Puedes ejecutar el algoritmo con cero destinos.
             </p>
           ) : (
             <ul className="flex flex-wrap gap-1.5">
@@ -180,13 +234,13 @@ export function TspControlsPanel({
                   className="flex items-center gap-1 rounded-md bg-surface-container px-2 py-1"
                 >
                   <span className="font-mono text-body-sm text-text-primary">
-                    {index + 1}. {nombre_casilla(destino).toUpperCase()}
+                    {index + 1}. {nombre_casilla(destino, tamanoTablero).toUpperCase()}
                   </span>
 
                   <button
                     type="button"
                     disabled={busy}
-                    aria-label={`Eliminar destino ${nombre_casilla(destino)}`}
+                    aria-label={`Eliminar destino ${nombre_casilla(destino, tamanoTablero)}`}
                     onClick={() => onRemoveDestination(destino)}
                     className="flex size-7 items-center justify-center rounded text-text-muted hover:bg-surface-card-hover hover:text-text-primary disabled:opacity-40"
                   >
@@ -209,7 +263,7 @@ export function TspControlsPanel({
           )}
 
           <p className="text-body-sm text-text-muted">
-            Se permite seleccionar entre 1 y {MAX_DESTINOS} destinos.
+            Se permite seleccionar entre {MIN_DESTINOS} y {MAX_DESTINOS} destinos.
           </p>
         </div>
 
@@ -239,6 +293,7 @@ export function TspControlsPanel({
                   <span className="font-display text-label-lg text-text-primary">
                     {option.name}
                   </span>
+
                   <span className="text-body-sm text-text-muted">
                     {option.detail}
                   </span>
@@ -302,7 +357,7 @@ export function TspControlsPanel({
 
           {!canRun && (
             <p className="text-center text-body-sm text-text-muted">
-              Selecciona al menos un destino para resolver el problema.
+              Se permiten entre {MIN_DESTINOS} y {MAX_DESTINOS} destinos.
             </p>
           )}
 
