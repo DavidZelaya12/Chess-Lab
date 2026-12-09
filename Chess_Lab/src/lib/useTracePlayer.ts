@@ -13,8 +13,12 @@ export const TRACE_SPEEDS: TraceSpeed[] = [1, 5, 25, 150, 'max']
 /** Eventos que se guardan para poder retroceder. */
 const HISTORY = 400
 const TICK_MS = 50
-/** Tiempo de cálculo por tic en velocidad máxima. */
-const MAX_BUDGET_MS = 25
+/**
+ * Velocidad máxima: tics cortos con poco cálculo cada uno, para que el hilo
+ * principal quede libre la mayor parte del tiempo (mouse y animaciones fluidos).
+ */
+const MAX_TICK_MS = 33
+const MAX_BUDGET_MS = 8
 
 export type TraceState = {
   /** Configuración con la que se creó la traza (para descartarla si cambia). */
@@ -75,7 +79,7 @@ export function useTracePlayer() {
 
   useEffect(() => {
     if (!state.playing) return
-    const interval = speed === 'max' ? TICK_MS : Math.max(TICK_MS, 1000 / speed)
+    const interval = speed === 'max' ? MAX_TICK_MS : Math.max(TICK_MS, 1000 / speed)
     const perTick = speed === 'max' ? 0 : Math.max(1, Math.round((speed * interval) / 1000))
     const timer = setInterval(
       () => (speed === 'max' ? advanceRef.current(0, MAX_BUDGET_MS) : advanceRef.current(perTick)),

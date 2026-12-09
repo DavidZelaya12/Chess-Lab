@@ -10,7 +10,7 @@ const HEAD_WIDTH = 0.36
 const END_GAP = 0.3
 const START_GAP = 0.22
 /** Tiempo que se mantiene una flecha que desaparece (se desvanece). */
-const LEAVE_MS = 160
+const LEAVE_MS = 120
 const NO_ARROWS: Attack[] = []
 
 type Point = [number, number]

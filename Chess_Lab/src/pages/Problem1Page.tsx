@@ -279,6 +279,7 @@ export function Problem1Page({ problem }: { problem: Problem }) {
               cells={cells}
               attacks={attacks}
               viewKey={activeView}
+              animated={!(activeView === 'paso' && trace.state.playing)}
               onHover={setHover}
               celebrate={
                 (activeView === 'tablero' && k > 0 && attacks.length === 0 && k === optimum) ||

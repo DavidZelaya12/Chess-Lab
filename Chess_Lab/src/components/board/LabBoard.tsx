@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { Attack } from '../../lib/attacks'
 import { PIECE_IMAGES, type PieceCode } from '../../lib/chess'
 import { cn } from '../../lib/cn'
@@ -34,6 +34,11 @@ type LabBoardProps = {
   viewKey?: string
   /** Se acaba de llegar al óptimo: el tablero brilla una vez. */
   celebrate?: boolean
+  /**
+   * Animaciones de piezas (caída, onda, sacudida, salida). Se apagan cuando el
+   * tablero cambia muy seguido, como en el paso a paso en reproducción.
+   */
+  animated?: boolean
   /** Casilla bajo el cursor o con el foco del teclado (no táctil), o null. */
   onHover?: (square: number | null) => void
   className?: string
@@ -43,7 +48,7 @@ type LabBoardProps = {
 const MAX_BADGES = 2
 const NO_ATTACKS: Attack[] = []
 /** Duración de los efectos de un cambio (salidas, ondas y sacudidas). */
-const FX_MS = 500
+const FX_MS = 320
 
 type Fx = {
   /** Casillas que acaban de recibir una pieza. */
@@ -56,13 +61,13 @@ type Fx = {
 const NO_FX: Fx = { added: new Set(), shaking: new Set(), leaving: new Map() }
 
 /** Compara con el render anterior para saber qué animar. */
-function useBoardFx(cells: LabCell[], attacks: Attack[], viewKey: string): Fx {
+function useBoardFx(cells: LabCell[], attacks: Attack[], viewKey: string, enabled: boolean): Fx {
   const signature = `${viewKey}|${cells.map((c) => c.piece ?? '').join('')}|${attacks.map((a) => a.id).join(',')}`
   const [snapshot, setSnapshot] = useState({ signature, viewKey, cells, attacks })
   const [fx, setFx] = useState<Fx>(NO_FX)
 
   if (snapshot.signature !== signature) {
-    if (snapshot.viewKey === viewKey) {
+    if (enabled && snapshot.viewKey === viewKey) {
       const next: Fx = { added: new Set(), shaking: new Set(), leaving: new Map() }
       cells.forEach((cell, square) => {
         const before = snapshot.cells[square]?.piece
@@ -76,7 +81,7 @@ function useBoardFx(cells: LabCell[], attacks: Attack[], viewKey: string): Fx {
         next.shaking.add(attack.to)
       }
       setFx(next)
-    } else {
+    } else if (fx !== NO_FX) {
       setFx(NO_FX)
     }
     setSnapshot({ signature, viewKey, cells, attacks })
@@ -100,169 +105,243 @@ export function LabBoard({
   attacks = NO_ATTACKS,
   viewKey = '',
   celebrate = false,
+  animated = true,
   onHover,
   className,
 }: LabBoardProps) {
   const interactive = Boolean(onSquareClick)
   const [focus, setFocus] = useState<number | null>(null)
   const boardKey = `${viewKey}-${n}`
-  const fx = useBoardFx(cells, attacks, boardKey)
-  const point = (square: number | null, pointerType?: string) => {
-    setFocus(square)
-    // En táctil no hay “pasar por encima”: tocar ya coloca la pieza.
-    onHover?.(pointerType === 'touch' ? null : square)
-  }
-  const coordSize = n > 8 ? 'text-[clamp(6px,1.3vw,10px)]' : 'text-[clamp(7px,1.6vw,11px)]'
+  const fx = useBoardFx(cells, attacks, boardKey, animated)
+
+  // Manejadores estables: así cada casilla solo se vuelve a pintar si cambia lo suyo.
+  const latest = useRef({ onSquareClick, onHover })
+  useLayoutEffect(() => {
+    latest.current = { onSquareClick, onHover }
+  })
+  const handlers = useMemo<SquareHandlers>(
+    () => ({
+      click: (square) => latest.current.onSquareClick?.(square),
+      point: (square, pointerType) => {
+        setFocus(square)
+        // En táctil no hay “pasar por encima”: tocar ya coloca la pieza.
+        latest.current.onHover?.(pointerType === 'touch' ? null : square)
+      },
+      focusOnly: (square) => setFocus(square),
+    }),
+    [],
+  )
 
   return (
     <div className={cn('rounded-xl bg-surface-container-high p-1.5 sm:p-2', className)}>
-      <div className="relative rounded" onPointerLeave={() => point(null)}>
+      <div className="relative rounded" onPointerLeave={() => handlers.point(null)}>
         {celebrate && (
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 z-20 rounded motion-safe:animate-board-glow"
+            className="pointer-events-none absolute inset-0 z-20 rounded opacity-0 shadow-[0_0_0_4px_rgb(159_214_104/0.9),0_0_28px_6px_rgb(159_214_104/0.55)] motion-safe:animate-board-glow"
           />
         )}
         <div
           role="group"
           aria-label={label}
-          onBlur={() => point(null)}
+          onBlur={() => handlers.point(null)}
           className="grid aspect-square w-full select-none overflow-hidden rounded"
           style={{
             gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`,
             gridTemplateRows: `repeat(${n}, minmax(0, 1fr))`,
           }}
         >
-          {cells.map((cell, square) => {
-            const row = Math.floor(square / n)
-            const column = square % n
-            const dark = (row + column) % 2 === 1
-            const coordColor = dark ? 'text-board-light' : 'text-board-dark'
-
-            const content = (
-              <>
-                {column === 0 && (
-                  <span
-                    aria-hidden="true"
-                    className={cn('absolute left-[6%] top-[3%] font-bold leading-none', coordSize, coordColor)}
-                  >
-                    {n - row}
-                  </span>
-                )}
-                {row === n - 1 && (
-                  <span
-                    aria-hidden="true"
-                    className={cn('absolute bottom-[3%] right-[6%] font-bold leading-none', coordSize, coordColor)}
-                  >
-                    {String.fromCharCode(97 + column)}
-                  </span>
-                )}
-                {cell.highlight && <span aria-hidden="true" className="absolute inset-0 bg-board-active/60" />}
-                {cell.conflict && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-[5%] rounded-sm border-[3px] border-danger bg-danger/25"
-                  />
-                )}
-                {fx.added.has(square) && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-[8%] rounded-full bg-white motion-safe:animate-square-ripple motion-reduce:hidden"
-                  />
-                )}
-                {cell.piece && (
-                  <span
-                    className={cn(
-                      'relative flex size-[84%]',
-                      fx.shaking.has(square) && 'motion-safe:animate-piece-shake',
-                    )}
-                  >
-                    <img
-                      key={`${boardKey}-${cell.piece}`}
-                      src={PIECE_IMAGES[cell.piece]}
-                      alt=""
-                      draggable={false}
-                      className="size-full drop-shadow-[0_2px_1px_rgba(0,0,0,0.35)] motion-safe:animate-piece-drop"
-                    />
-                  </span>
-                )}
-                {cell.marker === 'dot' && !cell.piece && (
-                  <span aria-hidden="true" className="absolute size-[26%] rounded-full bg-black/25" />
-                )}
-                {cell.marker === 'threat' && (
-                  <span aria-hidden="true" className="absolute inset-[4%] rounded-full border-[3px] border-danger/80" />
-                )}
-                {cell.ghost && !cell.piece && (
-                  <img
-                    src={PIECE_IMAGES[cell.ghost.piece]}
-                    alt=""
-                    draggable={false}
-                    className={cn(
-                      'relative size-[84%] opacity-50',
-                      cell.ghost.conflict && 'drop-shadow-[0_0_4px_var(--color-danger)]',
-                    )}
-                  />
-                )}
-                {!cell.piece && fx.leaving.has(square) && (
-                  <img
-                    src={PIECE_IMAGES[fx.leaving.get(square)!]}
-                    alt=""
-                    draggable={false}
-                    className="relative size-[84%] motion-safe:animate-piece-leave motion-reduce:hidden"
-                  />
-                )}
-                {cell.piece && cell.attackers && cell.attackers.length > 0 && (
-                  <AttackerBadge attackers={cell.attackers} />
-                )}
-              </>
-            )
-
-            const squareClass = cn(
-              'relative flex items-center justify-center',
-              dark ? 'bg-board-dark' : 'bg-board-light',
-            )
-
-            if (!interactive) {
-              return (
-                <div
-                  key={square}
-                  className={squareClass}
-                  aria-label={cell.description}
-                  role="img"
-                  onPointerEnter={(event) => point(square, event.pointerType)}
-                >
-                  {content}
-                </div>
-              )
-            }
-
-            return (
-              <button
-                key={square}
-                type="button"
-                aria-label={cell.description}
-                onClick={() => onSquareClick?.(square)}
-                onPointerEnter={(event) => point(square, event.pointerType)}
-                onFocus={(event) => {
-                  // Solo el foco de teclado muestra la vista previa; el del clic o toque no.
-                  if (event.currentTarget.matches(':focus-visible')) point(square)
-                  else setFocus(square)
-                }}
-                className={cn(
-                  squareClass,
-                  'cursor-pointer transition-[filter] hover:brightness-95 focus-visible:z-10 focus-visible:outline-offset-[-3px]',
-                )}
-              >
-                {content}
-              </button>
-            )
-          })}
+          {cells.map((cell, square) => (
+            <Square
+              key={square}
+              n={n}
+              square={square}
+              cell={cell}
+              pieceKey={boardKey}
+              interactive={interactive}
+              animated={animated}
+              added={fx.added.has(square)}
+              shaking={fx.shaking.has(square)}
+              leaving={fx.leaving.get(square)}
+              handlers={handlers}
+            />
+          ))}
         </div>
         <AttackArrows n={n} attacks={attacks} focus={focus} viewKey={boardKey} />
       </div>
     </div>
   )
 }
+
+type SquareHandlers = {
+  click: (square: number) => void
+  point: (square: number | null, pointerType?: string) => void
+  focusOnly: (square: number) => void
+}
+
+type SquareProps = {
+  n: number
+  square: number
+  cell: LabCell
+  /** Cambia con la vista: las piezas se montan de nuevo (y vuelven a caer). */
+  pieceKey: string
+  interactive: boolean
+  animated: boolean
+  added: boolean
+  shaking: boolean
+  leaving: PieceCode | undefined
+  handlers: SquareHandlers
+}
+
+const sameCell = (a: LabCell, b: LabCell) =>
+  a.piece === b.piece &&
+  a.conflict === b.conflict &&
+  a.marker === b.marker &&
+  a.highlight === b.highlight &&
+  a.description === b.description &&
+  a.ghost?.piece === b.ghost?.piece &&
+  a.ghost?.conflict === b.ghost?.conflict &&
+  (a.attackers ?? []).join() === (b.attackers ?? []).join()
+
+/** Una casilla. Memorizada: solo se vuelve a pintar si cambia algo suyo. */
+const Square = memo(
+  function Square({
+    n,
+    square,
+    cell,
+    pieceKey,
+    interactive,
+    animated,
+    added,
+    shaking,
+    leaving,
+    handlers,
+  }: SquareProps) {
+    const row = Math.floor(square / n)
+    const column = square % n
+    const dark = (row + column) % 2 === 1
+    const coordColor = dark ? 'text-board-light' : 'text-board-dark'
+    const coordSize = n > 8 ? 'text-[clamp(6px,1.3vw,10px)]' : 'text-[clamp(7px,1.6vw,11px)]'
+
+    const content = (
+      <>
+        {column === 0 && (
+          <span
+            aria-hidden="true"
+            className={cn('absolute left-[6%] top-[3%] font-bold leading-none', coordSize, coordColor)}
+          >
+            {n - row}
+          </span>
+        )}
+        {row === n - 1 && (
+          <span
+            aria-hidden="true"
+            className={cn('absolute bottom-[3%] right-[6%] font-bold leading-none', coordSize, coordColor)}
+          >
+            {String.fromCharCode(97 + column)}
+          </span>
+        )}
+        {cell.highlight && <span aria-hidden="true" className="absolute inset-0 bg-board-active/60" />}
+        {cell.conflict && (
+          <span aria-hidden="true" className="absolute inset-[5%] rounded-sm border-[3px] border-danger bg-danger/25" />
+        )}
+        {added && (
+          <span
+            aria-hidden="true"
+            className="absolute inset-[8%] rounded-full bg-white motion-safe:animate-square-ripple motion-reduce:hidden"
+          />
+        )}
+        {cell.piece && (
+          <span className={cn('relative flex size-[84%]', shaking && 'motion-safe:animate-piece-shake')}>
+            <img
+              key={`${pieceKey}-${cell.piece}`}
+              src={PIECE_IMAGES[cell.piece]}
+              alt=""
+              draggable={false}
+              className={cn(
+                'size-full drop-shadow-[0_2px_1px_rgba(0,0,0,0.35)]',
+                animated && 'motion-safe:animate-piece-drop',
+              )}
+            />
+          </span>
+        )}
+        {cell.marker === 'dot' && !cell.piece && (
+          <span aria-hidden="true" className="absolute size-[26%] rounded-full bg-black/25" />
+        )}
+        {cell.marker === 'threat' && (
+          <span aria-hidden="true" className="absolute inset-[4%] rounded-full border-[3px] border-danger/80" />
+        )}
+        {cell.ghost && !cell.piece && (
+          <img
+            src={PIECE_IMAGES[cell.ghost.piece]}
+            alt=""
+            draggable={false}
+            className={cn(
+              'relative size-[84%] opacity-50',
+              cell.ghost.conflict && 'drop-shadow-[0_0_4px_var(--color-danger)]',
+            )}
+          />
+        )}
+        {!cell.piece && leaving && (
+          <img
+            src={PIECE_IMAGES[leaving]}
+            alt=""
+            draggable={false}
+            className="relative size-[84%] motion-safe:animate-piece-leave motion-reduce:hidden"
+          />
+        )}
+        {cell.piece && cell.attackers && cell.attackers.length > 0 && <AttackerBadge attackers={cell.attackers} />}
+      </>
+    )
+
+    const squareClass = cn('relative flex items-center justify-center', dark ? 'bg-board-dark' : 'bg-board-light')
+
+    if (!interactive) {
+      return (
+        <div
+          className={squareClass}
+          aria-label={cell.description}
+          role="img"
+          onPointerEnter={(event) => handlers.point(square, event.pointerType)}
+        >
+          {content}
+        </div>
+      )
+    }
+
+    return (
+      <button
+        type="button"
+        aria-label={cell.description}
+        onClick={() => handlers.click(square)}
+        onPointerEnter={(event) => handlers.point(square, event.pointerType)}
+        onFocus={(event) => {
+          // Solo el foco de teclado muestra la vista previa; el del clic o toque no.
+          if (event.currentTarget.matches(':focus-visible')) handlers.point(square)
+          else handlers.focusOnly(square)
+        }}
+        className={cn(
+          squareClass,
+          // Capa para el hover: más barata que un filtro sobre la casilla y su pieza.
+          'cursor-pointer after:pointer-events-none after:absolute after:inset-0 hover:after:bg-black/5 focus-visible:z-10 focus-visible:outline-offset-[-3px]',
+        )}
+      >
+        {content}
+      </button>
+    )
+  },
+  (a, b) =>
+    a.n === b.n &&
+    a.square === b.square &&
+    a.pieceKey === b.pieceKey &&
+    a.interactive === b.interactive &&
+    a.animated === b.animated &&
+    a.added === b.added &&
+    a.shaking === b.shaking &&
+    a.leaving === b.leaving &&
+    a.handlers === b.handlers &&
+    sameCell(a.cell, b.cell),
+)
 
 /** Esquina superior derecha: quién ataca a esta pieza. */
 function AttackerBadge({ attackers }: { attackers: PieceCode[] }) {

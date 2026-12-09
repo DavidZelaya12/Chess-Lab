@@ -83,11 +83,11 @@
   --text-label-sm--font-weight: 700;
 
   /* Animaciones del tablero (se usan siempre con motion-safe:) */
-  --animate-piece-drop: piece-drop 240ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
-  --animate-piece-leave: piece-leave 150ms ease-in forwards;
-  --animate-piece-shake: piece-shake 280ms ease-in-out 60ms;
-  --animate-square-ripple: square-ripple 420ms ease-out forwards;
-  --animate-board-glow: board-glow 1200ms ease-out forwards;
+  --animate-piece-drop: piece-drop 160ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+  --animate-piece-leave: piece-leave 110ms ease-in forwards;
+  --animate-piece-shake: piece-shake 200ms ease-in-out;
+  --animate-square-ripple: square-ripple 280ms ease-out forwards;
+  --animate-board-glow: board-glow 800ms ease-out forwards;
 
   @keyframes piece-drop {
     from {
@@ -129,15 +129,14 @@
       transform: scale(1.05);
     }
   }
+  /* Solo opacidad: la sombra es fija y no se repinta en cada cuadro. */
   @keyframes board-glow {
-    0% {
-      box-shadow: 0 0 0 0 rgb(159 214 104 / 0);
+    0%,
+    100% {
+      opacity: 0;
     }
     30% {
-      box-shadow: 0 0 0 4px rgb(159 214 104 / 0.9), 0 0 28px 6px rgb(159 214 104 / 0.55);
-    }
-    100% {
-      box-shadow: 0 0 0 0 rgb(159 214 104 / 0);
+      opacity: 1;
     }
   }
 }
@@ -146,14 +145,14 @@
 @media (prefers-reduced-motion: no-preference) {
   .arrow-line {
     stroke-dasharray: 1 1;
-    animation: arrow-draw 150ms ease-out both;
+    animation: arrow-draw 110ms ease-out both;
   }
   .arrow-head,
   .arrow-gap {
-    animation: arrow-head 150ms ease-out both;
+    animation: arrow-head 110ms ease-out both;
   }
   .arrow-leave {
-    animation: arrow-leave 140ms ease-in forwards;
+    animation: arrow-leave 100ms ease-in forwards;
   }
   .arrow-leave .arrow-line,
   .arrow-leave .arrow-head,
