@@ -101,13 +101,14 @@ export function Problem1Page({ problem }: { problem: Problem }) {
         ? // Al terminar se muestra la mejor solución; antes, la rama que se explora.
           ((traceFrame?.evento.tipo === 'fin' ? traceFrame.mejor : traceFrame?.actual)?.map((v) => traceNodes[v]) ?? [])
         : (results[activeView]?.colocadas ?? [])
-  // Paso a paso: casilla del último movimiento y casillas posibles de la pieza que se decide.
+  // Paso a paso: casilla que se está decidiendo (o la del último movimiento).
   const traceEvent = traceFrame?.evento
   const traceSquare =
     traceEvent && (traceEvent.tipo === 'colocar' || traceEvent.tipo === 'quitar')
       ? traceNodes[traceEvent.nodo].casilla
-      : null
-  const traceCandidates = new Set(traceEvent?.tipo === 'decidir' ? traceEvent.candidatas : [])
+      : traceEvent && (traceEvent.tipo === 'casilla' || traceEvent.tipo === 'vaciar')
+        ? traceEvent.casilla
+        : null
   const byCasilla = new Map(shown.map((placement) => [placement.casilla, placement]))
 
   // Vista previa: la pieza seleccionada bajo el cursor y las casillas que atacaría.
@@ -142,9 +143,7 @@ export function Problem1Page({ problem }: { problem: Problem }) {
           : ataca(ghost.tipo, ghost.casilla, square, n)
             ? 'dot'
             : undefined
-        : traceCandidates.has(square) && !placement
-          ? 'dot'
-          : undefined,
+        : undefined,
       highlight: square === traceSquare,
       description: [
         nombre_casilla(square, n),
@@ -466,10 +465,10 @@ export function Problem1Page({ problem }: { problem: Problem }) {
 }
 
 const TRACE_ICONS: Record<TraceFrame['evento']['tipo'], string> = {
-  decidir: 'help',
+  casilla: 'help',
   colocar: 'add_circle',
   quitar: 'undo',
-  omitir: 'redo',
+  vaciar: 'redo',
   podar: 'content_cut',
   mejor: 'star',
   fin: 'flag',
@@ -483,21 +482,20 @@ function describeTrace(
   n: number,
 ): string {
   const { evento } = frame
-  const pieza = (index: number) => {
-    const nodo = nodos.find((v) => v.pieza === index)
-    return nodo ? pieceName(nodo) : `pieza ${index + 1}`
-  }
   switch (evento.tipo) {
-    case 'decidir':
-      return evento.candidatas.length === 0
-        ? `${pieza(evento.pieza)}: no le queda casilla libre, solo puede omitirse.`
-        : `${pieza(evento.pieza)}: ${evento.candidatas.length} ${evento.candidatas.length === 1 ? 'casilla posible' : 'casillas posibles'}.`
+    case 'casilla': {
+      const square = nombre_casilla(evento.casilla, n)
+      const options = evento.opciones.map((tipo) => PIECE_INFO[tipo].singular.toLowerCase())
+      return options.length === 0
+        ? `${square}: no cabe ninguna pieza, queda vacía.`
+        : `${square}: caben ${options.join(', ')}.`
+    }
     case 'colocar':
       return `Coloca ${pieceName(nodos[evento.nodo])} en ${nombre_casilla(nodos[evento.nodo].casilla, n)}.`
     case 'quitar':
       return `Retrocede: quita ${pieceName(nodos[evento.nodo])} de ${nombre_casilla(nodos[evento.nodo].casilla, n)}.`
-    case 'omitir':
-      return `Omite ${pieza(evento.pieza)} y sigue con la siguiente.`
+    case 'vaciar':
+      return `Deja ${nombre_casilla(evento.casilla, n)} vacía y sigue con la siguiente casilla.`
     case 'podar':
       return `Poda: ${evento.colocadas} colocadas + como mucho ${evento.cota} más ≤ ${evento.mejor} (la mejor). Retrocede.`
     case 'mejor':

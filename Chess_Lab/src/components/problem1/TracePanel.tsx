@@ -51,7 +51,7 @@ export function TracePanel({
       {!active ? (
         <>
           <p className="text-body-sm text-text-muted">
-            Mira cómo busca: coloca piezas, poda las ramas que no pueden mejorar y retrocede.
+            Mira cómo busca: recorre el tablero casilla por casilla, prueba cada pieza o la deja vacía y poda las ramas que no pueden mejorar.
           </p>
           <Button variant="secondary" icon="slow_motion_video" disabled={disabled} onClick={onStart} className="w-full">
             Ver cómo busca

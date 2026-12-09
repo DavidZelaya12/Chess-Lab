@@ -13,7 +13,7 @@
  *            ejecución.
  *
  *  Comparación: este archivo tiene el modelo y NUESTRO ALGORITMO
- *  (`resolver_exacto`, backtracking por piezas). Se compara contra el
+ *  (`resolver_exacto`, backtracking por casillas). Se compara contra el
  *  ALGORITMO DE LA COMUNIDAD, el clique máximo de Tomita y Seki (MCQ), que está
  *  en algoritmo_comunidad.ts (`resolver_comunidad`). Los dos reciben el mismo
  *  grafo y deben dar el mismo número de piezas.
@@ -40,7 +40,7 @@
  *  Complejidad
  *  - construir_grafo     O(V²)              compara cada par de nodos.
  *  - verificar           O(k²)              compara cada par de piezas colocadas.
- *  - resolver_exacto     peor O((n²+1)^P)   mejor casi lineal en V.   Óptimo.
+ *  - resolver_exacto     peor O(6^(n²))     recorre casilla por casilla.  Óptimo.
  *  - resolver_comunidad  peor O(2^V)        ver algoritmo_comunidad.ts. Óptimo.
  *
  *  Teoría: la versión de decisión (¿caben k piezas?) de conjunto independiente
@@ -51,6 +51,8 @@
  *  (en 8×8, la casilla 0 es a8 y la 63 es h1).
  * =============================================================================
  */
+
+import { compatibles, conjunto_lleno, contiene, crear_reloj, interseccion, type Conjunto } from './recursos_comunes.ts'
 
 export type TipoPieza = 'rey' | 'reina' | 'torre' | 'alfil' | 'caballo'
 
@@ -198,108 +200,78 @@ export function verificar(solucion: Colocacion[], n: number): Verificacion {
 }
 
 /**
- * NUESTRO ALGORITMO. Backtracking con poda que ramifica por pieza, no por
- * nodo: aprovecha que el grafo viene de un tablero. Para cada pieza se prueba
- * colocarla en cada casilla libre y sin conflicto, o bien omitirla. Se
- * descarta la rama si colocadas + piezas restantes ≤ mejor encontrada.
+ * NUESTRO ALGORITMO. Backtracking por casillas: recorre el tablero de la
+ * primera a la última casilla y, en cada una, prueba dos cosas:
+ *   1. poner la siguiente pieza libre de cada tipo (si no choca con nada), o
+ *   2. dejar la casilla vacía.
+ * Poda: si las piezas colocadas más las que todavía podrían caber no superan
+ * la mejor solución, la rama se descarta.
  *
- * Detalles de implementación (no cambian el resultado):
- * - Las piezas con más conflictos se exploran primero.
- * - Ruptura de simetría: las piezas del mismo tipo se colocan en casillas
- *   crecientes, y si se omite una, se omiten las siguientes de su tipo.
- * - Poda reforzada: por cada tipo, min(piezas restantes de ese tipo, casillas
- *   aún disponibles para ese tipo).
- * - `conflictos[v]` cuenta cuántas piezas colocadas chocan con el nodo v, para
- *   saber en O(1) si v sigue disponible.
+ * Las piezas de un mismo tipo se usan en orden (primero la 1, luego la 2…),
+ * así que nunca se prueba la misma colocación dos veces con piezas cambiadas.
+ * Usa los mismos recursos que el algoritmo de la comunidad (recursos_comunes.ts).
  *
- * Complejidad: peor caso O((n²+1)^P); mejor caso casi lineal en V (la primera
- * rama coloca todas las piezas y la poda corta el resto). Devuelve el óptimo.
+ * Complejidad: peor caso O(6^(n²)): cada casilla queda vacía o recibe uno de
+ * los 5 tipos. Devuelve el óptimo.
  */
 export function resolver_exacto(grafo: Grafo, opciones: { limiteMs?: number } = {}): Resultado {
-  const inicio = performance.now()
-  const limiteMs = opciones.limiteMs ?? Infinity
-  const { nodos, vecinos, nodosPorPieza, piezas } = grafo
-  const P = piezas.length
+  const reloj = crear_reloj(opciones.limiteMs)
+  const amigos = compatibles(grafo)
   const casillas = grafo.n * grafo.n
-
-  const gradoPieza = nodosPorPieza.map((lista) =>
-    lista.reduce((suma, v) => suma + vecinos[v].length, 0),
-  )
-  // Piezas iguales quedan juntas y en orden de índice (como pide la arista d).
-  const orden = piezas
-    .map((_, p) => p)
-    .sort(
-      (a, b) =>
-        gradoPieza[b] - gradoPieza[a] || piezas[a].localeCompare(piezas[b]) || a - b,
-    )
-
-  const conflictos = new Int32Array(nodos.length)
+  const tipos = agrupar_por_tipo(grafo.piezas)
+  const usadas = tipos.map(() => 0)
+  let sinColocar = grafo.piezas.length
   const actual: number[] = []
   let mejor: number[] = []
-  let pasos = 0
-  let completo = true
 
-  // Casilla mínima para la pieza i+1: si es del mismo tipo que la i, debe ir
-  // después de ella; si la i se omitió (casilla = n²), también se omite.
-  const minimaSiguiente = (i: number, casilla: number) =>
-    i + 1 < P && piezas[orden[i + 1]] === piezas[orden[i]] ? casilla + 1 : 0
+  /** Decide la casilla `casilla`; `libres` son los nodos que aún no chocan con nada. */
+  function buscar(casilla: number, libres: Conjunto): void {
+    if (!reloj.contar()) return
 
-  // Cota de las piezas restantes que todavía caben: por cada tipo,
-  // min(piezas restantes de ese tipo, casillas aún disponibles para ese tipo).
-  function cotaRestantes(i: number, casillaMinima: number): number {
-    let cota = 0
-    let j = i
-    while (j < P) {
-      const tipo = piezas[orden[j]]
-      let fin = j
-      while (fin < P && piezas[orden[fin]] === tipo) fin++
-      const restantes = j === i && casillaMinima >= casillas ? 0 : fin - j
-      let libres = 0
-      for (const v of nodosPorPieza[orden[j]]) {
-        if (libres >= restantes) break
-        if (conflictos[v] === 0) libres++
-      }
-      cota += Math.min(restantes, libres)
-      j = fin
-    }
-    return cota
-  }
-
-  function rama(i: number, casillaMinima: number): void {
-    pasos++
-    if ((pasos & 1023) === 0 && performance.now() - inicio > limiteMs) completo = false
-    if (!completo) return
-
-    // Poda: ni colocando todas las piezas restantes se supera la mejor solución.
-    if (actual.length + (P - i) <= mejor.length) return
-    // Poda reforzada: solo cuentan las piezas restantes que aún tienen casilla.
-    if (actual.length + cotaRestantes(i, casillaMinima) <= mejor.length) return
-    if (i === P) {
+    // Poda: caben como mucho las piezas sin colocar, y una por casilla restante.
+    const caben = Math.min(sinColocar, casillas - casilla)
+    if (actual.length + caben <= mejor.length) return
+    if (caben === 0) {
       mejor = [...actual]
       return
     }
 
-    for (const v of nodosPorPieza[orden[i]]) {
-      if (nodos[v].casilla < casillaMinima || conflictos[v] > 0) continue
-      for (const w of vecinos[v]) conflictos[w]++
-      actual.push(v)
-      rama(i + 1, minimaSiguiente(i, nodos[v].casilla))
+    // 1. Poner la siguiente pieza libre de cada tipo.
+    tipos.forEach((piezas, t) => {
+      if (usadas[t] === piezas.length || !reloj.completo) return
+      const nodo = grafo.nodosPorPieza[piezas[usadas[t]]][casilla]
+      if (!contiene(libres, nodo)) return
+      actual.push(nodo)
+      usadas[t]++
+      sinColocar--
+      buscar(casilla + 1, interseccion(libres, amigos[nodo]))
+      sinColocar++
+      usadas[t]--
       actual.pop()
-      for (const w of vecinos[v]) conflictos[w]--
-    }
+    })
 
-    // Omitir la pieza i.
-    rama(i + 1, minimaSiguiente(i, casillas - 1))
+    // 2. Dejar la casilla vacía.
+    buscar(casilla + 1, libres)
   }
 
-  rama(0, 0)
+  buscar(0, conjunto_lleno(grafo.nodos.length))
 
   return {
     colocadas: a_colocaciones(grafo, mejor),
-    tiempoMs: performance.now() - inicio,
-    pasos,
-    completo,
+    tiempoMs: reloj.tiempoMs,
+    pasos: reloj.pasos,
+    completo: reloj.completo,
   }
+}
+
+/**
+ * Agrupa los índices de las piezas por tipo, en orden de aparición:
+ * ['reina', 'torre', 'reina'] → [[0, 2], [1]]. O(P).
+ */
+export function agrupar_por_tipo(piezas: TipoPieza[]): number[][] {
+  const grupos = new Map<TipoPieza, number[]>()
+  piezas.forEach((tipo, pieza) => grupos.set(tipo, [...(grupos.get(tipo) ?? []), pieza]))
+  return [...grupos.values()]
 }
 
 /** Convierte ids de nodo en colocaciones ordenadas por pieza. O(k log k). */

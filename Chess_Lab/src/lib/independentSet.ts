@@ -18,7 +18,7 @@ export {
 
 /**
  * - comunidad: clique máximo de Tomita y Seki (MCQ), versión aprobada por la comunidad.
- * - nuestro: nuestro algoritmo, backtracking por piezas con poda.
+ * - nuestro: nuestro algoritmo, backtracking por casillas con poda.
  */
 export type Algorithm = 'comunidad' | 'nuestro'
 export type SolveMode = Algorithm | 'ambos'
@@ -30,7 +30,7 @@ export const ALGORITHM_INFO: Record<Algorithm, { name: string; detail: string }>
   },
   nuestro: {
     name: 'Nuestro algoritmo',
-    detail: 'Backtracking por piezas con poda · O((n²+1)^P)',
+    detail: 'Backtracking por casillas con poda · O(6^(n²))',
   },
 }
 

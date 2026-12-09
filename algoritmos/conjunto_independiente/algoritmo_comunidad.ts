@@ -32,113 +32,89 @@
  *    caen en el mismo color y la cota nunca supera las piezas restantes.
  *
  *  A diferencia de nuestro algoritmo, no sabe nada de piezas ni casillas:
- *  trabaja sobre el grafo genérico. Es la línea base “de libro”.
+ *  trabaja sobre el grafo genérico. Es la línea base “de libro”. Usa los mismos
+ *  recursos que el nuestro (recursos_comunes.ts).
  *
  *  Complejidad: peor caso O(2^V) (no se conoce una cota mejor para MCQ); cada
- *  llamada cuesta O(V²/32) por el coloreo con conjuntos de bits. Devuelve el
- *  óptimo.
+ *  llamada cuesta O(V²/32) por el coloreo. Devuelve el óptimo.
  * =============================================================================
  */
 import { a_colocaciones, type Grafo, type Resultado } from './conjunto_independiente.ts'
+import {
+  compatibles,
+  conjunto_lleno,
+  crear_reloj,
+  esta_vacio,
+  interseccion,
+  primero,
+  quitar,
+  restar,
+  type Conjunto,
+} from './recursos_comunes.ts'
 
 /**
  * Clique máximo del complemento = conjunto independiente máximo del grafo de
- * conflictos. Algoritmo MCQ de Tomita y Seki con conjuntos de bits.
+ * conflictos. Algoritmo MCQ de Tomita y Seki.
  * Complejidad: O(2^V) en el peor caso.
  */
 export function resolver_comunidad(grafo: Grafo, opciones: { limiteMs?: number } = {}): Resultado {
-  const inicio = performance.now()
-  const limiteMs = opciones.limiteMs ?? Infinity
-  const V = grafo.nodos.length
-  const palabras = Math.ceil(V / 32)
-
-  // compatibles[v]: vecinos de v en el complemento (nodos que pueden estar junto a v).
-  const compatibles: Uint32Array[] = []
-  for (let v = 0; v < V; v++) {
-    const fila = new Uint32Array(palabras)
-    for (let u = 0; u < V; u++) if (u !== v) fila[u >>> 5] |= 1 << (u & 31)
-    for (const w of grafo.vecinos[v]) fila[w >>> 5] &= ~(1 << (w & 31))
-    compatibles.push(fila)
-  }
-
+  const reloj = crear_reloj(opciones.limiteMs)
+  const amigos = compatibles(grafo)
+  const clique: number[] = []
   let mejor: number[] = []
-  const R: number[] = []
-  let pasos = 0
-  let completo = true
 
-  function expandir(P: Uint32Array): void {
-    pasos++
-    if ((pasos & 1023) === 0 && performance.now() - inicio > limiteMs) completo = false
-    if (!completo) return
+  /** Amplía el clique con cada candidato, del color más alto al más bajo. */
+  function expandir(candidatos: Conjunto): void {
+    if (!reloj.contar()) return
 
-    const { nodos, colores } = colorear(P)
-
-    // De mayor a menor color: la cota |R| + color se va haciendo más estricta.
+    const { nodos, colores } = colorear(candidatos)
     for (let i = nodos.length - 1; i >= 0; i--) {
-      if (R.length + colores[i] <= mejor.length) return
+      // Poda: con un nodo por color, no se puede superar la mejor solución.
+      if (clique.length + colores[i] <= mejor.length) return
       const v = nodos[i]
-      R.push(v)
-      const nuevoP = interseccion(P, compatibles[v])
-      if (vacio(nuevoP)) {
-        if (R.length > mejor.length) mejor = [...R]
+      clique.push(v)
+      const siguientes = interseccion(candidatos, amigos[v])
+      if (esta_vacio(siguientes)) {
+        if (clique.length > mejor.length) mejor = [...clique]
       } else {
-        expandir(nuevoP)
+        expandir(siguientes)
       }
-      R.pop()
-      P[v >>> 5] &= ~(1 << (v & 31))
-      if (!completo) return
+      clique.pop()
+      quitar(candidatos, v)
+      if (!reloj.completo) return
     }
   }
 
   /**
-   * Coloreo voraz secuencial: cada clase de color es un conjunto
-   * independiente de Ḡ. Devuelve los nodos ordenados por color creciente.
+   * Coloreo voraz: cada color agrupa nodos que no pueden estar juntos en un
+   * clique. Devuelve los nodos ordenados por color creciente.
    */
-  function colorear(P: Uint32Array): { nodos: number[]; colores: number[] } {
-    const sinColor = P.slice()
+  function colorear(candidatos: Conjunto): { nodos: number[]; colores: number[] } {
+    const sinColor = candidatos.slice()
     const nodos: number[] = []
     const colores: number[] = []
     let color = 0
-    while (!vacio(sinColor)) {
+    while (!esta_vacio(sinColor)) {
       color++
       const disponibles = sinColor.slice()
-      for (let i = 0; i < palabras; i++) {
-        while (disponibles[i] !== 0) {
-          const bajo = disponibles[i] & -disponibles[i]
-          const v = (i << 5) + (31 - Math.clz32(bajo))
-          disponibles[i] ^= bajo
-          sinColor[i] &= ~bajo
-          nodos.push(v)
-          colores.push(color)
-          // Los compatibles con v no pueden compartir su color.
-          for (let j = i; j < palabras; j++) disponibles[j] &= ~compatibles[v][j]
-        }
+      for (let v = primero(disponibles); v !== -1; v = primero(disponibles)) {
+        quitar(disponibles, v)
+        quitar(sinColor, v)
+        nodos.push(v)
+        colores.push(color)
+        // Los compatibles con v no pueden compartir su color.
+        restar(disponibles, amigos[v])
       }
     }
     return { nodos, colores }
   }
 
-  const todos = new Uint32Array(palabras)
-  for (let v = 0; v < V; v++) todos[v >>> 5] |= 1 << (v & 31)
-  expandir(todos)
+  expandir(conjunto_lleno(grafo.nodos.length))
 
   return {
     colocadas: a_colocaciones(grafo, mejor),
-    tiempoMs: performance.now() - inicio,
-    pasos,
-    completo,
+    tiempoMs: reloj.tiempoMs,
+    pasos: reloj.pasos,
+    completo: reloj.completo,
   }
-}
-
-// --- Conjuntos de bits (O(V/32) por operación) -------------------------------
-
-function interseccion(a: Uint32Array, b: Uint32Array): Uint32Array {
-  const r = new Uint32Array(a.length)
-  for (let i = 0; i < a.length; i++) r[i] = a[i] & b[i]
-  return r
-}
-
-function vacio(a: Uint32Array): boolean {
-  for (let i = 0; i < a.length; i++) if (a[i] !== 0) return false
-  return true
 }

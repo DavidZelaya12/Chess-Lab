@@ -5,6 +5,7 @@
 >
 > - [`algoritmo_comunidad.ts`](algoritmo_comunidad.ts): clique máximo de Tomita y Seki (MCQ).
 > - [`conjunto_independiente.ts`](conjunto_independiente.ts): el modelo, nuestro algoritmo y la verificación.
+> - [`recursos_comunes.ts`](recursos_comunes.ts): las herramientas que usan los dos algoritmos.
 > - [`benchmark.ts`](benchmark.ts): los experimentos.
 
 ## Pregunta
@@ -52,9 +53,9 @@ Los dos algoritmos reciben **el mismo grafo**, construido por `construir_grafo`.
 | | Algoritmo de la comunidad | Nuestro algoritmo |
 |---|---|---|
 | Función | `resolver_comunidad` | `resolver_exacto` |
-| Idea | Clique máximo del grafo complemento: un conjunto independiente de G es un clique de Ḡ. Ramificación y poda con cota por coloreo. | Backtracking por pieza: cada pieza se pone en una casilla libre y sin conflicto, o se omite. Poda si colocadas + restantes ≤ mejor. |
+| Idea | Clique máximo del grafo complemento: un conjunto independiente de G es un clique de Ḡ. Ramificación y poda con cota por coloreo. | Backtracking por casilla: recorre el tablero y en cada casilla pone una pieza que no choque con nada, o la deja vacía. Poda si colocadas + las que aún caben ≤ mejor. |
 | Qué sabe del problema | Nada: trabaja sobre un grafo genérico | Que los nodos vienen de piezas y casillas |
-| Peor caso | O(2^V) | O((n²+1)^P) |
+| Peor caso | O(2^V) | O(6^(n²)) |
 | Garantía | Óptimo | Óptimo |
 
 ### Algoritmo de la comunidad: MCQ de Tomita y Seki
@@ -84,22 +85,45 @@ Tomita (2006), en 8×8 se cortaba casi siempre a los 30 s, aun con la poda de
 Carraghan y Pardalos. El motivo es que enumera conjuntos maximales en lugar de
 acotar el máximo. MCQ es su sucesor directo para el problema de máximo.
 
-### Nuestro algoritmo: backtracking por piezas
+### Nuestro algoritmo: backtracking por casillas
 
-La diferencia con el de la comunidad es que **ramifica por pieza, no por
-nodo**. Usa ideas que un algoritmo genérico no puede aplicar:
+Es la forma en que una persona resolvería el problema a mano: recorrer el
+tablero de a8 a h1 y decidir, casilla por casilla, qué poner.
 
-1. **Orden.** Se exploran primero las piezas con más conflictos (reinas antes
-   que reyes). Así la poda actúa antes.
-2. **Ruptura de simetría completa.** Las piezas iguales van en casillas
-   crecientes, como en la arista de simetría. Además, si se omite una pieza,
-   también se omiten las siguientes de su tipo. Esa segunda regla no se puede
-   expresar con aristas, así que el algoritmo de la comunidad no la tiene.
-3. **Poda reforzada.** Además de *colocadas + restantes ≤ mejor*, por cada tipo
-   se toma min(piezas restantes de ese tipo, casillas todavía disponibles para
-   ese tipo).
-4. **Contador de conflictos por nodo.** Permite saber en O(1) si una casilla
-   sigue disponible para una pieza.
+```
+buscar(casilla, libres):
+    caben = min(piezas sin colocar, casillas que faltan)
+    si colocadas + caben ≤ mejor: descartar la rama
+    si caben = 0: guardar la solución y volver
+    para cada tipo de pieza que todavía quede:
+        tomar la siguiente pieza libre de ese tipo
+        si no choca con ninguna colocada:
+            colocarla y buscar(casilla + 1, libres ∩ compatibles)
+            quitarla
+    dejar la casilla vacía y buscar(casilla + 1, libres)
+```
+
+- Las piezas de un mismo tipo se usan en orden (primero la 1, después la 2…),
+  así que la misma colocación nunca se prueba dos veces con piezas cambiadas.
+- En cada casilla hay como mucho 6 opciones (vacía o uno de los 5 tipos), de
+  ahí el peor caso O(6^(n²)).
+
+## Condiciones de la comparación
+
+Los dos algoritmos se miden en igualdad de condiciones:
+
+| Condición | Comunidad | Nuestro |
+|---|---|---|
+| Grafo | `construir_grafo`, el mismo para ambos | el mismo |
+| Conjuntos de nodos | bits de `recursos_comunes.ts` | los mismos |
+| Nodos compatibles | `compatibles(grafo)` | la misma función |
+| Reloj y conteo de pasos | `crear_reloj` | el mismo |
+| Poda | la de su método (coloreo) | la de su método (piezas que caben) |
+| Optimizaciones extra | ninguna | ninguna |
+
+El tiempo de cada algoritmo incluye preparar sus conjuntos de nodos
+compatibles. Ninguno lleva heurísticas aparte de las que definen su método:
+nada de órdenes especiales, cotas reforzadas ni soluciones iniciales.
 
 ## Verificación de una solución del usuario
 
@@ -123,7 +147,9 @@ podar.
 | `construir_grafo(n, piezas)` | `conjunto_independiente.ts` | Genera nodos y aristas | O(V²) |
 | `verificar(solucion, n)` | `conjunto_independiente.ts` | Valida una colocación | O(k²) |
 | `resolver_comunidad(grafo, { limiteMs })` | `algoritmo_comunidad.ts` | Clique máximo (MCQ) | O(2^V) |
-| `resolver_exacto(grafo, { limiteMs })` | `conjunto_independiente.ts` | Nuestro algoritmo | O((n²+1)^P) |
+| `resolver_exacto(grafo, { limiteMs })` | `conjunto_independiente.ts` | Nuestro algoritmo | O(6^(n²)) |
+| `compatibles(grafo)` | `recursos_comunes.ts` | Nodos que pueden estar junto a cada nodo | O(V²/32) |
+| `crear_reloj(limiteMs)` | `recursos_comunes.ts` | Cuenta pasos y corta al pasar el límite | O(1) por paso |
 
 Las casillas se numeran `casilla = fila·n + columna`, con la fila 0 arriba. En
 8×8, la casilla 0 es a8 y la 63 es h1; `nombre_casilla` hace la conversión.
@@ -131,7 +157,7 @@ Las casillas se numeran `casilla = fila·n + columna`, con la fila 0 arriba. En
 ## Experimentación (`benchmark.ts`)
 
 **Cómo correrlo.** Desde la raíz del repositorio (Node 22.18+ ejecuta TypeScript
-directamente). Tarda unos 3 minutos.
+directamente). Tarda unos 5 minutos.
 
 ```
 node algoritmos/conjunto_independiente/benchmark.ts
@@ -159,31 +185,45 @@ node algoritmos/conjunto_independiente/benchmark.ts
 ### Resumen de la corrida incluida
 
 La tabla muestra el tiempo medio, las corridas terminadas de 5 y la aceleración
-mediana.
+mediana (tiempo de la comunidad / tiempo del nuestro; menor que 1 = ganó la
+comunidad).
 
 | n | P | Comunidad | Nuestro | Aceleración |
 |---|---|---|---|---|
-| 4 | 10 | 1,1 ms (5/5) | 6,9 ms (5/5) | 0,17× |
-| 6 | 10 | 84 ms (5/5) | 31 ms (5/5) | 4,6× |
-| 6 | 16 | 3,8 s (5/5) | 203 ms (5/5) | 21× |
-| 8 | 10 | 4,8 ms (5/5) | 6,9 ms (5/5) | 3,4× |
-| 8 | 13 | 8,0 s (1/5) | 3,3 s (5/5) | 2,2× |
-| 8 | 16 | 8,5 s (1/5) | 7,2 s (2/5) | 1,0× |
-| 10 | 13 | 415 ms (5/5) | 6,7 ms (5/5) | 29× |
-| 10 | 16 | 375 ms (5/5) | 62 ms (5/5) | 2,5× |
+| 4 | 6 | 1,1 ms (5/5) | 1,5 ms (5/5) | 0,85× |
+| 4 | 10 | 1,5 ms (5/5) | 1,6 ms (5/5) | 1,16× |
+| 4 | 13 | 2,3 ms (5/5) | 1,4 ms (5/5) | 1,38× |
+| 4 | 16 | 5,2 ms (5/5) | 1,8 ms (5/5) | 2,46× |
+| 6 | 6 | 0,1 ms (5/5) | 0,2 ms (5/5) | 1,06× |
+| 6 | 10 | 95 ms (5/5) | 1,0 s (5/5) | 0,13× |
+| 6 | 13 | 632 ms (5/5) | 2,3 s (5/5) | 0,19× |
+| 6 | 16 | 4,3 s (5/5) | 5,1 s (4/5) | 1,02× |
+| 8 | 6 | 0,4 ms (5/5) | 0,4 ms (5/5) | 1,09× |
+| 8 | 10 | 4,9 ms (5/5) | 1,3 s (5/5) | 1,16× |
+| 8 | 13 | 8,0 s (1/5) | 8,0 s (1/5) | 1,11× |
+| 8 | 16 | 8,4 s (1/5) | 10,0 s (0/5) | — |
+| 10 | 6 | 1,3 ms (5/5) | 1,1 ms (5/5) | 1,15× |
+| 10 | 10 | 3,1 ms (5/5) | 2,8 ms (5/5) | 1,10× |
+| 10 | 13 | 472 ms (5/5) | 13 ms (5/5) | 7,45× |
+| 10 | 16 | 483 ms (5/5) | 193 ms (5/5) | 1,19× |
 
 - El algoritmo de la comunidad terminó **72 de 80** corridas y el nuestro
-  **77 de 80**. No hubo ninguna corrida que terminara solo el de la comunidad.
-- En las 72 corridas en que terminaron los dos, **coinciden siempre** en el
+  **70 de 80**. Hubo 2 corridas que terminó solo el de la comunidad y ninguna
+  que terminara solo el nuestro.
+- En las 70 corridas en que terminaron los dos, **coinciden siempre** en el
   número de piezas.
-- Entre esas 72, el nuestro fue más rápido en 58, con una aceleración mediana
-  de **3,4×**.
-- El de la comunidad ganó en 14, casi todas en 4×4. Ahí su coloreo con
-  conjuntos de bits es más barato que el backtracking.
+- Tiempo total de las 80 corridas: **112 s** la comunidad y **140 s** el nuestro.
+- Si se cuentan solo las corridas en que el más lento tardó al menos 50 ms
+  (las que no son instantáneas), la comunidad ganó **12** y el nuestro **8**.
+- En las corridas instantáneas (menos de 5 ms) los dos empatan en la práctica:
+  la diferencia es ruido de medición.
 
-**Lectura.** Los dos son exponenciales. La ventaja del nuestro crece cuando no
-caben todas las piezas (6×6 con 16: 21×) porque descarta antes las combinaciones
-imposibles. El caso más difícil para ambos es 8×8 con 13 a 16 piezas, cerca del
+**Lectura.** Los dos son exponenciales. La comunidad gana en los casos medianos
+(6×6 con 10 a 13 piezas, 8×8 con 10): su coloreo descarta ramas enteras de una
+vez, mientras que nuestro recorrido tiene que pasar por muchas casillas vacías.
+El nuestro solo saca ventaja cuando el tablero es grande y sobran casillas
+(10×10 con 13 piezas), porque llena las primeras filas rápido y la poda corta
+el resto. El caso más difícil para ambos es 8×8 con 13 a 16 piezas, cerca del
 límite de 10 s.
 
 ## Cómo encaja en el informe
@@ -192,6 +232,6 @@ límite de 10 s.
 |---|---|
 | 2. Problemas seleccionados | Este README |
 | 3. Análisis de tiempo | Tablas de algoritmos y de funciones |
-| 4. Desarrollo | `algoritmo_comunidad.ts` y `conjunto_independiente.ts` |
+| 4. Desarrollo | `algoritmo_comunidad.ts`, `conjunto_independiente.ts` y `recursos_comunes.ts` |
 | 5. Experimentación | `benchmark.csv` |
 | 8. Apéndices | Código fuente completo de ambos archivos |
