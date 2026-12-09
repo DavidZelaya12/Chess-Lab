@@ -144,7 +144,11 @@ export function LabBoard({
         <div
           role="group"
           aria-label={label}
-          onBlur={() => handlers.point(null)}
+          onBlur={(event) => {
+            // Pasar el foco de una casilla a otra no borra la vista previa: si se
+            // borrara a mitad del clic, el navegador lo descarta.
+            if (!event.currentTarget.contains(event.relatedTarget)) handlers.point(null)
+          }}
           className="grid aspect-square w-full select-none overflow-hidden rounded"
           style={{
             gridTemplateColumns: `repeat(${n}, minmax(0, 1fr))`,
@@ -294,7 +298,12 @@ const Square = memo(
       </>
     )
 
-    const squareClass = cn('relative flex items-center justify-center', dark ? 'bg-board-dark' : 'bg-board-light')
+    // El contenido no recibe el puntero: el clic siempre cae en la casilla, aunque
+    // una pieza o la vista previa aparezcan o desaparezcan a mitad del clic.
+    const squareClass = cn(
+      'relative flex items-center justify-center *:pointer-events-none',
+      dark ? 'bg-board-dark' : 'bg-board-light',
+    )
 
     if (!interactive) {
       return (
