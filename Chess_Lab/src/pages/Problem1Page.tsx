@@ -7,18 +7,15 @@ import { SolverPanel } from '../components/problem1/SolverPanel'
 import { TracePanel } from '../components/problem1/TracePanel'
 import { Button } from '../components/ui/Button'
 import { Icon } from '../components/ui/Icon'
-import { RANDOM_SETS } from '../data/randomSets'
+import { PIECE_SETS } from '../data/pieceSets'
 import type { Problem } from '../data/types'
 import { attackersBySquare, directedAttacks } from '../lib/attacks'
 import type { TraceFrame } from '../lib/backtrackingTrace'
 import {
   ALGORITHM_INFO,
-  DEFAULT_COUNTS,
+  BOARD_SIZE,
   EXACT_LIMIT_MS,
-  MAX_PER_TYPE,
-  MAX_TOTAL,
   PIECE_INFO,
-  PIECE_TYPES,
   ataca,
   bestResult,
   buildPieces,
@@ -26,13 +23,13 @@ import {
   en_conflicto,
   firstIndexByType,
   nombre_casilla,
-  remapSquare,
+  PIECE_TYPES,
+  setCounts,
   totalPieces,
   verificar,
   type Algorithm,
   type Colocacion,
   type ManualPiece,
-  type PieceCounts,
   type SolveMode,
   type TipoPieza,
 } from '../lib/independentSet'
@@ -41,18 +38,19 @@ import { useIndependentSetSolver } from '../lib/useIndependentSetSolver'
 import { useSessionState } from '../lib/useSessionState'
 import { useTracePlayer } from '../lib/useTracePlayer'
 
-type Config = { n: number; counts: PieceCounts }
 /** 'paso': el paso a paso de nuestro algoritmo ocupa el tablero. */
 type View = 'tablero' | Algorithm | 'paso'
 
-const DEFAULT_CONFIG: Config = { n: 8, counts: DEFAULT_COUNTS }
+
+/** Set con el que empieza la pestaña (al azar). */
+const FIRST_SET = Math.floor(Math.random() * PIECE_SETS.length)
 
 export function Problem1Page({ problem }: { problem: Problem }) {
   useDocumentTitle(problem.name)
 
-  const [config, setConfig] = useSessionState<Config>('cal:p1:config', DEFAULT_CONFIG)
+  const [setIndex, setSetIndex] = useSessionState<number>('cal:p1:set', FIRST_SET)
   const [manual, setManual] = useSessionState<ManualPiece[]>('cal:p1:manual', [])
-  const [brush, setBrush] = useState<TipoPieza>('reina')
+  const [chosenBrush, setBrush] = useState<TipoPieza>('reina')
   const [view, setView] = useState<View>('tablero')
   const [notice, setNotice] = useState('')
   const [hover, setHover] = useState<number | null>(null)
@@ -60,7 +58,12 @@ export function Problem1Page({ problem }: { problem: Problem }) {
   const trace = useTracePlayer()
   const asideRef = useRef<HTMLElement>(null)
 
-  const { n, counts } = config
+  const n = BOARD_SIZE
+  // Los sets son fijos: solo se elige cuál.
+  const currentSet = Math.min(Math.max(0, Math.trunc(setIndex) || 0), PIECE_SETS.length - 1)
+  const counts = setCounts(PIECE_SETS[currentSet])
+  // Si el set no tiene la pieza elegida, se usa la primera que sí tenga.
+  const brush = counts[chosenBrush] > 0 ? chosenBrush : (PIECE_TYPES.find(({ tipo }) => counts[tipo] > 0)?.tipo ?? 'reina')
   const total = totalPieces(counts)
   const firstIndex = firstIndexByType(counts)
   const busy = solver.status === 'running'
@@ -76,7 +79,10 @@ export function Problem1Page({ problem }: { problem: Problem }) {
 
   // Colocación manual → piezas numeradas (la 2.ª reina colocada es “Reina 2”).
   const used: Record<TipoPieza, number> = { reina: 0, torre: 0, alfil: 0, caballo: 0, rey: 0 }
-  const placements: Colocacion[] = manual.map(({ tipo, casilla }) => ({
+  // Solo cuentan las piezas que caben en el set (por si quedó algo de otra sesión).
+  const seen: Record<TipoPieza, number> = { reina: 0, torre: 0, alfil: 0, caballo: 0, rey: 0 }
+  const inSet = manual.filter((p) => seen[p.tipo]++ < counts[p.tipo])
+  const placements: Colocacion[] = inSet.map(({ tipo, casilla }) => ({
     pieza: firstIndex[tipo] + used[tipo]++,
     tipo,
     casilla,
@@ -158,18 +164,18 @@ export function Problem1Page({ problem }: { problem: Problem }) {
 
   // ── Acciones ──────────────────────────────────────────────────────────────
   const handleSquare = (square: number) => {
-    if (manual.some((p) => p.casilla === square)) {
-      setManual((m) => m.filter((p) => p.casilla !== square))
+    if (inSet.some((p) => p.casilla === square)) {
+      setManual(inSet.filter((p) => p.casilla !== square))
       setNotice('')
       return
     }
     if (remaining(brush) <= 0) {
       setNotice(
-        `No quedan ${PIECE_INFO[brush].plural.toLowerCase()} en el set. Añade más en la configuración o elige otra pieza.`,
+        `No quedan ${PIECE_INFO[brush].plural.toLowerCase()} en este set. Elige otra pieza o quita una del tablero.`,
       )
       return
     }
-    setManual((m) => [...m, { tipo: brush, casilla: square }])
+    setManual([...inSet, { tipo: brush, casilla: square }])
     setNotice('')
   }
 
@@ -179,65 +185,25 @@ export function Problem1Page({ problem }: { problem: Problem }) {
     setView(next)
   }
 
-  const changeSize = (next: number) => {
-    trace.stop()
-    const remap = (square: number) => remapSquare(square, n, next)
-    setConfig((c) => ({ ...c, n: next }))
-    setManual((m) =>
-      m.flatMap((p) => {
-        const casilla = remap(p.casilla)
-        return casilla === null ? [] : [{ ...p, casilla }]
-      }),
-    )
-    setNotice('')
-  }
-
   const selectBrush = (tipo: TipoPieza) => {
     setBrush(tipo)
     showView('tablero')
     setNotice('')
   }
 
-  const trimManual = (nextCounts: PieceCounts) => {
-    setManual((m) => {
-      const kept: Record<TipoPieza, number> = { reina: 0, torre: 0, alfil: 0, caballo: 0, rey: 0 }
-      return m.filter((p) => kept[p.tipo]++ < nextCounts[p.tipo])
-    })
-  }
-
-  const changeCounts = (nextCounts: PieceCounts) => {
+  /** Cambiar de set vacía el tablero: las piezas del set anterior ya no valen. */
+  const changeSet = (next: number) => {
     trace.stop()
-    setConfig((c) => ({ ...c, counts: nextCounts }))
-    trimManual(nextCounts)
-    setNotice('')
-  }
-
-  const changeCount = (tipo: TipoPieza, value: number) => {
-    const others = total - counts[tipo]
-    const clamped = Math.max(0, Math.min(value, MAX_PER_TYPE, MAX_TOTAL - others))
-    changeCounts({ ...counts, [tipo]: clamped })
-  }
-
-  /**
-   * Set aleatorio “prudente”: sale de una lista precalculada para este tamaño
-   * de tablero en la que los dos algoritmos terminan en pocos segundos.
-   */
-  const randomSet = () => {
-    const options = RANDOM_SETS[n] ?? []
-    const current = PIECE_TYPES.map(({ tipo }) => counts[tipo]).join(',')
-    const others = options.filter((set) => set.join(',') !== current)
-    const pool = others.length > 0 ? others : options
-    if (pool.length === 0) return
-    const picked = pool[Math.floor(Math.random() * pool.length)]
-    const next = Object.fromEntries(PIECE_TYPES.map(({ tipo }, i) => [tipo, picked[i]])) as PieceCounts
-    changeCounts(next)
-  }
-
-  const reset = () => {
-    trace.stop()
-    setConfig(DEFAULT_CONFIG)
+    setSetIndex(next)
     setManual([])
     setNotice('')
+  }
+
+  /** Otro set distinto del actual, al azar. */
+  const randomSet = () => {
+    if (PIECE_SETS.length < 2) return
+    const offset = 1 + Math.floor(Math.random() * (PIECE_SETS.length - 1))
+    changeSet((currentSet + offset) % PIECE_SETS.length)
   }
 
   const run = (mode: SolveMode) => {
@@ -398,17 +364,13 @@ export function Problem1Page({ problem }: { problem: Problem }) {
         {/* Barra lateral: set de piezas y resolver, sin pestañas */}
         <aside ref={asideRef} aria-label="Controles" className="flex min-w-0 flex-col gap-3 lg:min-h-0 lg:overflow-y-auto lg:overscroll-contain lg:pr-1">
           <PieceSetPanel
-            n={n}
             counts={counts}
             total={total}
             brush={brush}
             placed={(tipo) => used[tipo]}
             disabled={busy}
             onBrush={selectBrush}
-            onSizeChange={changeSize}
-            onCountChange={changeCount}
-            onRandom={randomSet}
-            onReset={reset}
+            onGenerate={randomSet}
           />
 
           <SolverPanel
@@ -416,7 +378,6 @@ export function Problem1Page({ problem }: { problem: Problem }) {
             status={solver.key === key || solver.status === 'running' ? solver.status : 'idle'}
             running={solver.running}
             elapsedMs={solver.elapsedMs}
-            graph={solver.key === key ? solver.graph : null}
             results={results}
             shown={activeView === 'tablero' || activeView === 'paso' ? null : activeView}
             onRun={run}

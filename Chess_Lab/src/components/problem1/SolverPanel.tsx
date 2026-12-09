@@ -3,11 +3,10 @@ import {
   ALGORITHM_INFO,
   EXACT_LIMIT_MS,
   type Algorithm,
-  type GraphStats,
   type Resultado,
   type SolveMode,
 } from '../../lib/independentSet'
-import { formatCount, formatInt, formatMs, formatRatio } from '../../lib/format'
+import { formatInt, formatMs, formatRatio } from '../../lib/format'
 import type { SolverStatus } from '../../lib/useIndependentSetSolver'
 import { cn } from '../../lib/cn'
 import { Button } from '../ui/Button'
@@ -18,7 +17,6 @@ type SolverPanelProps = {
   status: SolverStatus
   running: Algorithm[]
   elapsedMs: number
-  graph: GraphStats | null
   results: Partial<Record<Algorithm, Resultado>>
   /** Solución que se ve en el tablero (o null si se ve el del usuario). */
   shown: Algorithm | null
@@ -33,7 +31,6 @@ export function SolverPanel({
   status,
   running,
   elapsedMs,
-  graph,
   results,
   shown,
   onRun,
@@ -45,19 +42,9 @@ export function SolverPanel({
 
   return (
     <section aria-labelledby="solver-title" className="flex flex-col gap-3 rounded-xl bg-surface-card p-3">
-      <div className="flex items-center justify-between gap-2">
-        <h2 id="solver-title" className="font-display text-label-lg text-text-primary">
-          Resolver
-        </h2>
-        {graph && (
-          <span
-            className="text-body-sm text-text-muted tabular"
-            title={`Grafo construido en ${formatMs(graph.construccionMs)}`}
-          >
-            {formatInt(graph.nodos)} nodos · {formatInt(graph.aristas)} aristas
-          </span>
-        )}
-      </div>
+      <h2 id="solver-title" className="font-display text-label-lg text-text-primary">
+        Resolver
+      </h2>
 
       {busy ? (
         <div className="flex items-center justify-between gap-2 rounded-lg bg-surface-container p-2 pl-3">
@@ -143,7 +130,6 @@ export function SolverPanel({
                   <span>
                     <strong className="text-on-surface">{formatMs(result.tiempoMs)}</strong>
                   </span>
-                  <span title={`${formatInt(result.pasos)} llamadas`}>{formatCount(result.pasos)} llamadas</span>
                 </p>
               ) : (
                 <p className="text-body-sm text-text-muted">

@@ -7,7 +7,7 @@ export const PROBLEMS: Problem[] = [
     module: 'Módulo 01',
     track: 'Conjunto independiente máximo',
     status: 'draft',
-    workspaceType: 'Tablero de 4×4 a 10×10',
+    workspaceType: 'Tablero de 8×8',
     summary:
       '¿Cuántas piezas de un set mezclado caben en el tablero sin que ninguna ataque a otra? Compara el algoritmo de la comunidad con el nuestro.',
     algorithm: 'Comunidad (MCQ) vs. nuestro backtracking',

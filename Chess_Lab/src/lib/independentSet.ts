@@ -82,14 +82,15 @@ export const PIECE_INFO = Object.fromEntries(PIECE_TYPES.map((p) => [p.tipo, p])
   (typeof PIECE_TYPES)[number]
 >
 
-export const BOARD_SIZES = [4, 5, 6, 7, 8, 9, 10]
-export const MAX_PER_TYPE = 10
-export const MAX_TOTAL = 20
+/** El tablero es siempre el de ajedrez: 8×8. */
+export const BOARD_SIZE = 8
 /** Límite de tiempo de cada algoritmo en la UI. */
 export const EXACT_LIMIT_MS = 30_000
 
-/** 13 piezas en 8×8: caben todas y ambos algoritmos terminan en menos de un segundo. */
-export const DEFAULT_COUNTS: PieceCounts = { reina: 2, torre: 3, alfil: 3, caballo: 3, rey: 2 }
+/** Set fijo [reinas, torres, alfiles, caballos, reyes] → cantidad por tipo. */
+export function setCounts(set: readonly number[]): PieceCounts {
+  return Object.fromEntries(PIECE_TYPES.map(({ tipo }, i) => [tipo, set[i] ?? 0])) as PieceCounts
+}
 
 /** Lista de piezas en orden fijo (reinas, torres, alfiles, caballos, reyes). */
 export function buildPieces(counts: PieceCounts): TipoPieza[] {
@@ -109,17 +110,6 @@ export function firstIndexByType(counts: PieceCounts): Record<TipoPieza, number>
 
 export function totalPieces(counts: PieceCounts): number {
   return PIECE_TYPES.reduce((sum, { tipo }) => sum + counts[tipo], 0)
-}
-
-/**
- * Traslada casillas de un tablero n×n a otro tamaño conservando su nombre
- * algebraico (a1 sigue siendo a1). Descarta las que quedan fuera.
- */
-export function remapSquare(casilla: number, from: number, to: number): number | null {
-  const column = casilla % from
-  const rankFromBottom = from - 1 - Math.floor(casilla / from)
-  if (column >= to || rankFromBottom >= to) return null
-  return (to - 1 - rankFromBottom) * to + column
 }
 
 /** Identifica una configuración para saber si un resultado sigue vigente. */

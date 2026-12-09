@@ -17,7 +17,9 @@ pueden colocar sin que ninguna ataque a otra?
 
 **Entrada**
 
-- Tablero de n×n (por defecto 8×8; la app permite de 4×4 a 10×10).
+- Tablero de n×n. La app usa siempre el de ajedrez (8×8); el benchmark prueba también otros tamaños.
+- En la app, el set de piezas no se edita: se elige uno de 50 sets fijos
+  (`Chess_Lab/src/data/pieceSets.ts`).
 - Un set limitado y mezclado de piezas: reyes, reinas, torres, alfiles y
   caballos, por ejemplo entre 10 y 16.
   - No se usan peones: su ataque no es simétrico y complica el modelo.
@@ -44,7 +46,7 @@ visión. Cada pieza ataca todo su patrón aunque haya otra pieza en medio.
 **Tamaño del grafo:**
 
 - Con P piezas hay V = P·n² nodos.
-- Ejemplo con el set por defecto (13 piezas en 8×8): 832 nodos y 139 098 aristas.
+- Ejemplo con el set 1 de la app (10 piezas en 8×8): 640 nodos y 101 244 aristas.
 
 Los dos algoritmos reciben **el mismo grafo**, construido por `construir_grafo`.
 
