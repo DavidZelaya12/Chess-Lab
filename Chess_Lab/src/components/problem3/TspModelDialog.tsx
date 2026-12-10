@@ -62,21 +62,24 @@ export function TspModelDialog() {
             </li>
 
             <li>
-              <strong className="text-text-primary">Held-Karp:</strong>{' '}
-              algoritmo de la comunidad que utiliza programación dinámica,
-              guardando resultados de subproblemas para reutilizarlos.
+              <strong className="text-text-primary">Comunidad:</strong>{' '}
+              utiliza Backtracking con Ramificación y Poda. Calcula una
+              cota inferior mediante un Árbol de Expansión Mínima (MST)
+              para descartar recorridos que no pueden mejorar la mejor
+              solución encontrada.
             </li>
 
             <li>
-              <strong className="text-text-primary">Ramificación y Poda:</strong>{' '}
-              nuestro algoritmo construye recorridos parciales y descarta
-              las ramas que no pueden mejorar la mejor solución encontrada.
+              <strong className="text-text-primary">Nuestro algoritmo:</strong>{' '}
+              utiliza Backtracking exhaustivo. Explora todas las
+              permutaciones posibles.
             </li>
 
             <li>
               <strong className="text-text-primary">Comparación:</strong>{' '}
-              ambos algoritmos resuelven la misma instancia. Se comparan
-              sus distancias, tiempos, pasos y ramas descartadas.
+              ambos algoritmos resuelven la misma instancia y buscan
+              el recorrido óptimo. Se comparan sus distancias, tiempos,
+              llamadas recursivas y ramas descartadas.
             </li>
           </ul>
         </div>

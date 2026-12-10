@@ -290,8 +290,8 @@ export function Problem3Page({ problem }: { problem: Problem }) {
                     {pending
                       ? `Calculando con ${
                           modo === 'comunidad'
-                            ? 'Held-Karp'
-                            : 'Ramificación y Poda'
+                            ? 'Backtracking con Ramificación y Poda'
+                            : 'Backtracking exhaustivo'
                         }…`
                       : 'Selecciona una casilla inicial y agrega los destinos en el tablero.'}
                   </p>

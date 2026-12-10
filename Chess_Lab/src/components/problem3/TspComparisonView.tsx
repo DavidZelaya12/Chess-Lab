@@ -73,9 +73,11 @@ export function TspComparisonView({
       cell: (result) => formatInt(result.pasos),
     },
     {
-      label: 'Ramas podadas',
+      label: 'Ramas podadas (MST)',
       cell: (result, algorithm) =>
-        algorithm === 'nuestro' ? formatInt(result.podas ?? 0) : '—',
+        algorithm === 'comunidad'
+          ? formatInt(result.podas ?? 0)
+          : '—',
     },
     {
       label: 'Estado de búsqueda',
@@ -172,9 +174,10 @@ export function TspComparisonView({
       </p>
 
       <p className="text-body-sm text-text-muted">
-        El contador de pasos registra operaciones propias de cada algoritmo;
-        por eso sirve como referencia, pero no mide exactamente el mismo tipo
-        de trabajo en ambos.
+        Ambos algoritmos utilizan Backtracking. La comunidad incorpora
+        Ramificación y Poda mediante MST, mientras que nuestro algoritmo
+        explora exhaustivamente las permutaciones. Los contadores de pasos
+        representan operaciones diferentes y no son directamente equivalentes.
       </p>
 
       {comunidad && nuestro && (
@@ -203,7 +206,7 @@ export function TspComparisonView({
       <div className="overflow-x-auto rounded-lg bg-surface-container">
         <table className="w-full min-w-[30rem] text-body-sm text-on-surface tabular">
           <caption className="sr-only">
-            Comparación de Held-Karp y Ramificación y Poda
+            Comparación de Backtracking exhaustivo y Backtracking con Ramificación y Poda.
           </caption>
 
           <thead>
