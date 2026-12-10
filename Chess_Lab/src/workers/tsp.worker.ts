@@ -4,13 +4,15 @@
  *  PROBLEMA 3 · Web Worker del TSP
  * =============================================================================
  *
- *  Ejecuta los algoritmos fuera del hilo principal para evitar que la
- *  interfaz se congele durante los cálculos.
+ *  Ejecuta ambos algoritmos de Backtracking fuera del hilo principal.
+ *
+ *  - Comunidad: Backtracking con Ramificación y Poda mediante MST.
+ *  - Nuestro: Backtracking exhaustivo sin optimizaciones.
  *
  *  Responsabilidades:
  *  - Recibir la instancia del TSP.
- *  - Ejecutar Held-Karp o Ramificación y Poda.
- *  - Aplicar un límite de 25 segundos por algoritmo.
+ *  - Ejecutar uno o ambos algoritmos.
+ *  - Aplicar un límite de ejecución.
  *  - Verificar los recorridos obtenidos.
  *  - Identificar las ejecuciones pospuestas.
  *  - Enviar los resultados a React.
@@ -19,8 +21,9 @@
  * =============================================================================
  */
 
-import { resolver_held_karp } from '../../../algoritmos/tsp/algoritmo_comunidad.ts'
-import { resolver_ramificacion_poda } from '../../../algoritmos/tsp/viajante_de_comercio.ts'
+import { resolver_backtracking_comunidad } from '../../../algoritmos/tsp/algoritmo_comunidad.ts'
+import { resolver_backtracking_exhaustivo } from '../../../algoritmos/tsp/viajante_de_comercio.ts'
+
 import {
   LIMITE_EJECUCION_MS,
   verificar_resultado,
@@ -47,18 +50,16 @@ scope.onmessage = (event: MessageEvent<SolveRequest>) => {
 
   /**
    * Relaciona cada algoritmo con su función correspondiente.
-   *
-   * Ambos reciben exactamente la misma instancia y el mismo límite
-   * de ejecución, pero conservan implementaciones independientes.
+   * Ambos reciben la misma instancia y el mismo límite de ejecución.
    */
   const resolver: Record<Algorithm, () => ResultadoTSP> = {
     comunidad: () =>
-      resolver_held_karp(instancia, {
+      resolver_backtracking_comunidad(instancia, {
         limiteMs: LIMITE_EJECUCION_MS,
       }),
 
     nuestro: () =>
-      resolver_ramificacion_poda(instancia, {
+      resolver_backtracking_exhaustivo(instancia, {
         limiteMs: LIMITE_EJECUCION_MS,
       }),
   }
@@ -68,7 +69,6 @@ scope.onmessage = (event: MessageEvent<SolveRequest>) => {
     for (const algoritmo of ALGORITHMS) {
       if (modo !== 'ambos' && modo !== algoritmo) continue
 
-      // Resolver la instancia con el límite de tiempo establecido.
       const resultado = resolver[algoritmo]()
 
       // Comprobar que la ruta visite todos los destinos y regrese al inicio.

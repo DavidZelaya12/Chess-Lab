@@ -29,10 +29,10 @@ export const PROBLEMS: Problem[] = [
     module: 'Módulo 03',
     track: 'Problema del viajante de comercio (TSP)',
     status: 'draft',
-    workspaceType: 'Tablero de ajedrez 8×8 · hasta 10 destinos',
+    workspaceType: 'Tablero de 6×6 a 10×10 · hasta 12 destinos',
     summary:
-      'Encuentra el recorrido de menor distancia Manhattan que visita cada destino exactamente una vez y regresa al inicio. Compara Held-Karp con Ramificación y Poda.',
-    algorithm: 'Held-Karp vs. Ramificación y Poda',
+      'Encuentra el recorrido de menor distancia Manhattan que visita cada destino exactamente una vez y regresa al inicio. Compara Backtracking con Ramificación y Poda mediante MST frente a nuestro Backtracking exhaustivo.',
+    algorithm: 'Backtracking + Ramificación y Poda vs. Backtracking exhaustivo',
   },
 ]
 

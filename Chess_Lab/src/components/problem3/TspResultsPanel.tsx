@@ -62,14 +62,14 @@ export function TspResultsPanel({
             <Stat
               label="Pasos registrados"
               value={formatInt(result.pasos)}
-              note="contador del algoritmo"
+              note="llamadas recursivas"
             />
 
-            {algorithm === 'nuestro' && (
+            {algorithm === 'comunidad' && (
               <Stat
                 label="Ramas descartadas"
                 value={formatInt(result.podas ?? 0)}
-                note="mediante poda"
+                note="mediante cota MST"
               />
             )}
           </dl>

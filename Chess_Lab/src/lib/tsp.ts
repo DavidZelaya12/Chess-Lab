@@ -41,12 +41,14 @@ export const ALGORITHM_INFO: Record<
   { name: string; detail: string }
 > = {
   comunidad: {
-    name: 'Held-Karp',
-    detail: 'Algoritmo de la comunidad: programación dinámica · O(n² · 2ⁿ)',
+    name: 'Backtracking + Ramificación y Poda',
+    detail:
+      'Algoritmo de la comunidad: utiliza una cota inferior basada en MST para descartar rutas que no pueden mejorar la solución.',
   },
   nuestro: {
-    name: 'Ramificación y Poda',
-    detail: 'Nuestro algoritmo: exploración ordenada por costo de arista y poda de ramas',
+    name: 'Backtracking exhaustivo',
+    detail:
+      'Nuestro algoritmo: explora todas las permutaciones posibles sin utilizar poda, heurísticas ni programación dinámica.',
   },
 }
 

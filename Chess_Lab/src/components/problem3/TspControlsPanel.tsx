@@ -77,12 +77,12 @@ export function TspControlsPanel({
     {
       id: 'comunidad',
       name: ALGORITHM_INFO.comunidad.name,
-      detail: 'Programación dinámica',
+      detail: 'Backtracking optimizado con Ramificación y Poda mediante MST',
     },
     {
       id: 'nuestro',
       name: ALGORITHM_INFO.nuestro.name,
-      detail: 'Exploración ordenada y poda',
+      detail: 'Backtracking exhaustivo: explora todas las permutaciones sin poda',
     },
     {
       id: 'ambos',
@@ -125,7 +125,7 @@ export function TspControlsPanel({
         disabled={busy}
         className="flex min-w-0 flex-col gap-3 disabled:opacity-60"
       >
-        {/* Tamaño del tablero: mismo selector que el Problema 1. */}
+        {/* Tamaño del tablero */}
         <div className="flex flex-col gap-1.5">
           <h3 className="font-display text-label-md text-text-primary">
             Tamaño del tablero

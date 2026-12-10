@@ -1,22 +1,14 @@
+
 /**
  * =============================================================================
- *  PROBLEMA 3 · Nuestro algoritmo: RAMIFICACIÓN Y PODA
+ *  PROBLEMA 3 · Nuestro algoritmo: BACKTRACKING EXHAUSTIVO
  * =============================================================================
  *
  *  IDEA GENERAL:
- *  - Explora diferentes órdenes de visita de los destinos mediante
- *    recursividad y backtracking.
- *  - Ordena las alternativas según el costo de sus aristas.
- *  - Prueba primero el destino más cercano.
- *  - Guarda la mejor ruta completa encontrada.
- *  - Descarta las ramas que no pueden mejorar la mejor solución.
- *
- *  CRITERIO DE PODA:
- *  Cota = Costo acumulado + distancia directa al inicio.
- *
- *  La distancia Manhattan cumple la desigualdad triangular. Por tanto,
- *  cualquier recorrido que todavía tenga destinos pendientes costará como
- *  mínimo esa cota para completar el regreso al inicio.
+ *  - Construye recorridos mediante búsqueda recursiva.
+ *  - Prueba cada destino que todavía no ha sido visitado.
+ *  - Al terminar una rama, retrocede para probar otra alternativa.
+ *  - Evalúa todas las permutaciones posibles de los destinos.
  *
  *  DEFINICIÓN DE TAMAÑOS:
  *  - V = cantidad total de vértices: inicio + destinos.
@@ -24,39 +16,21 @@
  *  - Por tanto, V = n + 1.
  *
  *  ESTRUCTURA DE DATOS:
- *  - Utiliza su propia matriz de adyacencia ponderada de V × V.
+ *  - Utiliza una matriz de adyacencia ponderada de V × V.
  *  - Construir la matriz: O(V²) tiempo y O(V²) espacio.
  *  - Consultar matriz[i][j]: O(1) tiempo.
- *  - Ordenar las alternativas de cada origen: O(V² · log V) tiempo total.
  *
  *  COMPLEJIDAD:
- *
- *  1. costo_arista_propia(): O(1) por cálculo de distancia.
- *
- *  2. construir_matriz_adyacencia(): O(V²).
- *     Calcula una vez la distancia entre cada par de vértices.
- *
- *  3. Preparar ordenesPorOrigen: O(V² · log V).
- *     Ordena los n destinos para cada uno de los V posibles orígenes.
- *
- *  4. explorar() / resolver_ramificacion_poda():
- *     - Mejor escenario, si la poda descarta casi todas las ramas después
- *       de encontrar una ruta completa: O(V² · log V), dominado por la
- *       preparación de la matriz y el ordenamiento de alternativas.
- *     - Peor escenario, si la poda no descarta ramas: O(n · n!), equivalente
- *       a O(V!), porque puede explorar todos los órdenes de visita.
- *
- *  INDEPENDENCIA:
- *  - No utiliza programación dinámica ni tablas de Held-Karp.
- *  - Construye su propia matriz y calcula sus propias distancias Manhattan.
- *  - La matriz permite consultas O(1), pero no elimina el peor caso
- *    factorial propio de la búsqueda por ramificación y poda.
+ *  - La búsqueda genera todas las permutaciones: n! hojas.
+ *  - Cada estado revisa hasta n destinos.
+ *  - Peor caso: O(n · n!).
+ *  - Espacio auxiliar: O(n²) para la matriz y O(n) para la recursión.
  *
  *  TABLERO Y EJECUCIÓN:
  *  - Admite tableros desde 6×6 hasta 10×10 y de 0 a 12 destinos.
  *  - Puede recibir un límite de tiempo mediante las opciones.
- *  - Si alcanza el límite, devuelve una ruta válida y marca la ejecución
- *    como incompleta y pospuesta.
+ *  - Si alcanza el límite, devuelve la mejor ruta completa encontrada;
+ *    si todavía no encontró una, devuelve una ruta válida de respaldo.
  * =============================================================================
  */
 
@@ -67,15 +41,12 @@ import {
   type ResultadoTSP,
 } from './tsp.ts'
 
-/** Matriz ponderada: matriz[i][j] contiene la distancia entre dos vértices. */
+/** Matriz ponderada: matriz[i][j] contiene la distancia entre vértices. */
 type MatrizAdyacencia = number[][]
 
 /**
- * Calcula el costo de viajar de una casilla a otra.
- *
- * Esta función se utiliza únicamente para construir la matriz propia
- * de Ramificación y Poda. Después de construirla, las distancias se
- * consultan directamente en la matriz.
+ * Calcula la distancia Manhattan sin utilizar funciones del otro algoritmo.
+ * Esta independencia permite que cada implementación construya su matriz.
  */
 function costo_arista_propia(
   origen: number,
@@ -84,7 +55,6 @@ function costo_arista_propia(
 ): number {
   const filaOrigen = Math.floor(origen / tamanoTablero)
   const columnaOrigen = origen % tamanoTablero
-
   const filaDestino = Math.floor(destino / tamanoTablero)
   const columnaDestino = destino % tamanoTablero
 
@@ -94,13 +64,7 @@ function costo_arista_propia(
   )
 }
 
-/**
- * Construye la matriz de adyacencia propia de Ramificación y Poda.
- *
- * El índice 0 representa el inicio y los índices 1..n representan
- * los destinos en el mismo orden recibido en la instancia.
- * La matriz es simétrica porque la distancia Manhattan no es dirigida.
- */
+/** Construye la matriz de adyacencia propia del algoritmo exhaustivo. */
 function construir_matriz_adyacencia(
   instancia: InstanciaTSP,
 ): MatrizAdyacencia {
@@ -115,14 +79,14 @@ function construir_matriz_adyacencia(
 
   for (let i = 0; i < cantidadVertices; i++) {
     for (let j = i + 1; j < cantidadVertices; j++) {
-      const costo = costo_arista_propia(
+      const distancia = costo_arista_propia(
         vertices[i],
         vertices[j],
         tamanoTablero,
       )
 
-      matriz[i][j] = costo
-      matriz[j][i] = costo
+      matriz[i][j] = distancia
+      matriz[j][i] = distancia
     }
   }
 
@@ -130,15 +94,13 @@ function construir_matriz_adyacencia(
 }
 
 /**
- * Resuelve el TSP mediante Ramificación y Poda.
+ * Resuelve el TSP mediante Backtracking exhaustivo.
  *
- * Explora primero las alternativas con menor costo de arista y
- * descarta las ramas que no pueden mejorar la mejor ruta encontrada.
- *
- * Si se proporciona un límite de tiempo y se alcanza, devuelve una ruta
- * válida, pero indica que la búsqueda quedó pospuesta.
+ * Cada llamada agrega un destino no visitado, explora la continuación y
+ * después deshace la selección. No existe ninguna condición de poda:
+ * todas las permutaciones se evalúan cuando la búsqueda termina.
  */
-export function resolver_ramificacion_poda(
+export function resolver_backtracking_exhaustivo(
   instancia: InstanciaTSP,
   opciones: { limiteMs?: number } = {},
 ): ResultadoTSP {
@@ -155,33 +117,26 @@ export function resolver_ramificacion_poda(
   const destinos = instancia.destinos
   const cantidadDestinos = destinos.length
   const matriz = construir_matriz_adyacencia(instancia)
-
-  // El índice 0 representa el inicio; el índice i + 1 representa destinos[i].
-  const indicePorCasilla = new Map<number, number>([
-    [instancia.inicio, 0],
-    ...destinos.map((destino, indice) => [destino, indice + 1] as const),
-  ])
-
-  // Indica qué destinos ya fueron visitados.
   const visitados = Array<boolean>(cantidadDestinos).fill(false)
-
-  // Almacena temporalmente el orden de visita actual.
   const rutaActual: number[] = []
 
-  // Guarda la mejor solución encontrada.
+  if (cantidadDestinos === 0) {
+    return {
+      ruta: [instancia.inicio, instancia.inicio],
+      distancia: 0,
+      tiempoMs: performance.now() - inicioTiempo,
+      pasos: 1,
+      podas: 0,
+      completo: true,
+    }
+  }
+
   let mejorRuta: number[] = []
   let mejorDistancia = Infinity
-
-  // Contadores de la búsqueda.
   let pasos = 0
-  let podas = 0
-
-  // Indica si se alcanzó el límite de tiempo.
   let tiempoAgotado = false
 
-  /**
-   * Comprueba si se alcanzó el límite de ejecución.
-   */
+  /** Comprueba si se alcanzó el límite de ejecución. */
   function tiempo_agotado(): boolean {
     if (tiempoAgotado) return true
 
@@ -192,20 +147,19 @@ export function resolver_ramificacion_poda(
     return tiempoAgotado
   }
 
-  /**
-   * Calcula la distancia de una ruta utilizando exclusivamente
-   * el cálculo de aristas de nuestro algoritmo.
-   */
-  function calcular_distancia_propia(ruta: number[]): number {
+  /** Calcula la distancia de una ruta completa de respaldo. */
+  function calcular_distancia(ruta: number[]): number {
     let distancia = 0
 
     for (let i = 0; i < ruta.length - 1; i++) {
-      const indiceOrigen = indicePorCasilla.get(ruta[i])
-      const indiceDestino = indicePorCasilla.get(ruta[i + 1])
-
-      if (indiceOrigen === undefined || indiceDestino === undefined) {
-        throw new Error('La ruta contiene una casilla que no pertenece a la matriz.')
-      }
+      const indiceOrigen =
+        ruta[i] === instancia.inicio
+          ? 0
+          : destinos.indexOf(ruta[i]) + 1
+      const indiceDestino =
+        ruta[i + 1] === instancia.inicio
+          ? 0
+          : destinos.indexOf(ruta[i + 1]) + 1
 
       distancia += matriz[indiceOrigen][indiceDestino]
     }
@@ -213,154 +167,52 @@ export function resolver_ramificacion_poda(
     return distancia
   }
 
-  /**
-   * Devuelve una ruta válida si se alcanza el límite.
-   *
-   * Si ya se encontró una solución completa, conserva la mejor.
-   * Si todavía no se encontró ninguna, utiliza el orden original
-   * de los destinos como recorrido válido de respaldo.
-   */
-  function devolver_pospuesta(): ResultadoTSP {
-    const rutaRespaldo = [
-      instancia.inicio,
-      ...destinos,
-      instancia.inicio,
-    ]
+  // Ruta válida de respaldo por si el límite se alcanza antes de terminar.
+  const rutaRespaldo = [
+    instancia.inicio,
+    ...destinos,
+    instancia.inicio,
+  ]
 
-    const tieneMejorRuta = mejorRuta.length > 0
-
-    const ruta = tieneMejorRuta ? mejorRuta : rutaRespaldo
-
-    const distancia = tieneMejorRuta
-      ? mejorDistancia
-      : calcular_distancia_propia(ruta)
-
-    return {
-      ruta,
-      distancia,
-      tiempoMs: performance.now() - inicioTiempo,
-      pasos,
-      podas,
-      completo: false,
-      pospuesta: true,
-    }
-  }
+  mejorRuta = rutaRespaldo
+  mejorDistancia = calcular_distancia(rutaRespaldo)
 
   /**
-   * Prepara las alternativas de cada casilla.
-   *
-   * Cada lista contiene los índices de los destinos ordenados
-   * desde el menor costo de arista hasta el mayor.
+   * Explora todas las continuaciones posibles desde la casilla actual.
+   * actualIndice: 0 representa el inicio; i + 1 representa destinos[i].
+   * costoAcumulado: distancia de los tramos ya recorridos.
    */
-  const ordenesPorOrigen = new Map<number, number[]>()
-
-  const origenes = [instancia.inicio, ...destinos]
-
-  for (const origen of origenes) {
-    const indiceOrigen = indicePorCasilla.get(origen)
-
-    if (indiceOrigen === undefined) {
-      throw new Error('El origen no pertenece a la matriz de adyacencia.')
-    }
-
-    const opciones = destinos.map((_, indice) => indice)
-
-    opciones.sort((a, b) => {
-      const costoA = matriz[indiceOrigen][a + 1]
-      const costoB = matriz[indiceOrigen][b + 1]
-
-      // Si los costos son iguales, se utiliza el índice de casilla
-      // para mantener un orden determinista.
-      return costoA - costoB || destinos[a] - destinos[b]
-    })
-
-    ordenesPorOrigen.set(origen, opciones)
-  }
-
-  /**
-   * Explora los diferentes órdenes de visita.
-   *
-   * actual: casilla donde se encuentra el recorrido.
-   * costoAcumulado: distancia recorrida hasta el momento.
-   */
-  function explorar(actual: number, costoAcumulado: number): void {
+  function explorar(actualIndice: number, costoAcumulado: number): void {
     if (tiempo_agotado()) return
 
-    // Si ya visitamos todos los destinos, cerrar el recorrido.
+    pasos++
+
+    // Si todos los destinos fueron visitados, cerrar y evaluar la ruta.
     if (rutaActual.length === cantidadDestinos) {
-      const indiceActual = indicePorCasilla.get(actual)
+      const distanciaTotal = costoAcumulado + matriz[actualIndice][0]
 
-      if (indiceActual === undefined) {
-        throw new Error('La casilla actual no pertenece a la matriz de adyacencia.')
-      }
-
-      const distanciaTotal =
-        costoAcumulado + matriz[indiceActual][0]
-
-      pasos++
-
-      // Guardar el recorrido si es el más corto encontrado.
       if (distanciaTotal < mejorDistancia) {
         mejorDistancia = distanciaTotal
-
-        mejorRuta = [
-          instancia.inicio,
-          ...rutaActual,
-          instancia.inicio,
-        ]
+        mejorRuta = [instancia.inicio, ...rutaActual, instancia.inicio]
       }
 
       return
     }
 
-    // Obtener los destinos ordenados por costo de arista.
-    const opciones = ordenesPorOrigen.get(actual)
-
-    if (!opciones) return
-
-    for (const indice of opciones) {
+    // Probar cada destino en el orden original, sin heurísticas ni poda.
+    for (let indice = 0; indice < cantidadDestinos; indice++) {
       if (tiempo_agotado()) return
-
-      // Ignorar destinos que ya fueron visitados.
       if (visitados[indice]) continue
 
-      const siguiente = destinos[indice]
-
-      // Calcular el costo de agregar el siguiente destino.
-      const indiceActual = indicePorCasilla.get(actual)
-      const indiceSiguiente = indice + 1
-
-      if (indiceActual === undefined) {
-        throw new Error('La casilla actual no pertenece a la matriz de adyacencia.')
-      }
-
-      // Calcular el costo de agregar el siguiente destino mediante la matriz.
-      const nuevoCosto =
-        costoAcumulado + matriz[indiceActual][indiceSiguiente]
-
-      // Calcular una cota mínima para completar el recorrido.
-      const cotaInferior =
-        nuevoCosto + matriz[indiceSiguiente][0]
-
-      /**
-       * PODA:
-       *
-       * Si la cota ya es igual o superior a la mejor distancia,
-       * esta alternativa no puede producir una solución mejor.
-       */
-      if (cotaInferior >= mejorDistancia) {
-        podas++
-        continue
-      }
-
-      // Agregar el destino al recorrido.
       visitados[indice] = true
-      rutaActual.push(siguiente)
+      rutaActual.push(destinos[indice])
 
-      // Continuar explorando desde el nuevo destino.
-      explorar(siguiente, nuevoCosto)
+      explorar(
+        indice + 1,
+        costoAcumulado + matriz[actualIndice][indice + 1],
+      )
 
-      // Retroceder para probar otras alternativas.
+      // Backtracking: deshacer la selección para probar otra alternativa.
       rutaActual.pop()
       visitados[indice] = false
 
@@ -368,20 +220,15 @@ export function resolver_ramificacion_poda(
     }
   }
 
-  // Iniciar la búsqueda desde la casilla inicial.
-  explorar(instancia.inicio, 0)
-
-  // Si se alcanzó el límite, devolver el mejor resultado válido disponible.
-  if (tiempoAgotado) {
-    return devolver_pospuesta()
-  }
+  explorar(0, 0)
 
   return {
     ruta: mejorRuta,
     distancia: mejorDistancia,
     tiempoMs: performance.now() - inicioTiempo,
     pasos,
-    podas,
-    completo: true,
+    podas: 0,
+    completo: !tiempoAgotado,
+    pospuesta: tiempoAgotado,
   }
 }

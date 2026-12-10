@@ -2,6 +2,7 @@
 # Problema 3 · Problema del Viajante de Comercio (TSP)
 
 ## Pregunta
+
 Dadas varias ubicaciones y las distancias entre ellas, encontrar la ruta de menor costo que visita cada destino exactamente una vez y regresa al punto inicial.
 
 El tablero representa las ubicaciones. No se simulan movimientos de piezas: se utiliza la distancia Manhattan.
@@ -17,20 +18,20 @@ El tablero representa las ubicaciones. No se simulan movimientos de piezas: se u
 - Ruta cerrada que visita todos los destinos.
 - Distancia total.
 - Tiempo de ejecución y pasos registrados.
-- Podas realizadas por nuestro algoritmo.
+- Cantidad de ramas descartadas.
 - Estado de la búsqueda: completa o `POSPUESTA`.
 
 Si no hay destinos, la ruta es `[inicio, inicio]` y su distancia es 0. Si se alcanza el límite de ejecución, se devuelve una ruta válida, pero no se garantiza que sea óptima.
 
 ## Modelo
 
-Cada casilla seleccionada es un vértice. Entre cada par de vértices existe una arista cuyo peso es la distancia Manhattan:
+Cada casilla seleccionada representa un vértice. Entre cada par de vértices existe una arista cuyo peso corresponde a la distancia Manhattan:
 
 `d(A,B) = |filaA - filaB| + |columnaA - columnaB|`
 
 Para `n` destinos:
-- Vértices: `n + 1`, incluyendo el inicio.
-- Aristas: `n(n + 1)/2`, porque el grafo es completo y no dirigido.
+- Vértices: `V = n + 1`, incluyendo el inicio.
+- Aristas: `n(n + 1)/2`.
 - Objetivo: minimizar el costo del recorrido cerrado.
 
 | Tablero | Casillas |
@@ -43,40 +44,75 @@ Para `n` destinos:
 
 ## Algoritmos
 
+Ambos algoritmos utilizan Backtracking. La diferencia está en las técnicas que emplean para explorar las rutas.
+
 | | Comunidad | Nuestro |
 |---|---|---|
 | Archivo | `algoritmo_comunidad.ts` | `viajante_de_comercio.ts` |
-| Algoritmo | Held-Karp | Ramificación y Poda |
-| Estrategia | Programación dinámica por subconjuntos. | Búsqueda recursiva de órdenes de visita y descarte de ramas. |
-| Peor caso | `O(n² · 2ⁿ)` | `O(n · n!)` |
-| Garantía | Óptimo si completa la búsqueda. | Óptimo si completa la búsqueda. |
+| Enfoque | Backtracking con Ramificación y Poda | Backtracking exhaustivo |
+| Estrategia | Descarta ramas que no pueden mejorar la solución. | Explora todas las permutaciones. |
+| Poda | Sí, mediante cota MST. | No utiliza poda. |
+| Heurísticas | Vecino más cercano y ordenamiento de candidatos. | Ninguna. |
+| Programación dinámica | No. | No. |
+| Caché de subconjuntos | No. | No. |
+| Peor caso | O(n² · n!) | O(n · n!) |
 
-### Held-Karp
-Utiliza programación dinámica para guardar el menor costo de visitar un subconjunto de destinos y terminar en un destino específico. Reutiliza esos resultados para evitar recalcular subproblemas y reconstruye la ruta óptima al finalizar.
+### Algoritmo de la comunidad
 
-Referencia: Held y Karp (1962), *A Dynamic Programming Approach to Sequencing Problems*.
+Utiliza Backtracking con Ramificación y Poda.
+
+Primero construye una solución inicial mediante vecino más cercano. Después ordena los destinos candidatos según su distancia para intentar primero las conexiones más cortas.
+
+Para reducir la búsqueda calcula una cota inferior basada en un Árbol de Expansión Mínima (MST).
+
+La cota considera:
+1. El costo acumulado.
+2. La conexión mínima desde la posición actual hasta un destino pendiente.
+3. El costo del MST de los destinos pendientes.
+4. La conexión mínima desde un destino pendiente hasta el inicio.
+
+Si esta estimación ya no puede mejorar la mejor ruta encontrada, descarta la rama.
+
+El MST se calcula mediante Prim. No se almacenan resultados de subconjuntos ni se utilizan tablas de programación dinámica.
 
 ### Nuestro algoritmo
-Explora diferentes órdenes de visita mediante recursividad. Ordena las alternativas por costo de arista para probar primero las más económicas. Cuando encuentra una ruta completa, la compara con la mejor solución conocida. Utiliza una cota inferior para descartar ramas que no pueden mejorar esa solución.
 
-No utiliza las tablas, recurrencias ni la programación dinámica de Held-Karp. Ambos algoritmos comparten únicamente el modelo, las validaciones y la definición de distancia.
+Utiliza Backtracking exhaustivo.
+
+Prueba cada destino que todavía no ha sido visitado, agrega el destino a la ruta, continúa recursivamente y después retrocede para probar otra alternativa.
+
+Cuando visita todos los destinos, cierra el recorrido y compara su distancia con la mejor solución encontrada.
+
+No utiliza:
+- Poda.
+- Heurísticas.
+- Programación dinámica.
+- Caché de subconjuntos.
+- Ordenamiento de candidatos.
+
+Su objetivo es explorar todas las permutaciones posibles y demostrar el costo de una búsqueda exhaustiva.
 
 ## Funciones principales
 
 | Función | Archivo | Complejidad |
 |---|---|---|
-| `distancia_manhattan` | `tsp.ts` | `O(1)` |
-| `coordenadas_casilla` | `tsp.ts` | `O(1)` |
-| `nombre_casilla` | `tsp.ts` | `O(1)` |
-| `validar_instancia` | `tsp.ts` | `O(n)` esperado |
-| `calcular_distancia_ruta` | `tsp.ts` | `O(n)` |
-| `verificar_resultado` | `tsp.ts` | `O(n)` esperado |
-| `resolver_held_karp` | `algoritmo_comunidad.ts` | `O(n² · 2ⁿ)` |
-| `costo_arista_propia` | `viajante_de_comercio.ts` | `O(1)` |
-| `explorar` | `viajante_de_comercio.ts` | `O(n · n!)` en el peor caso |
-| `resolver_ramificacion_poda` | `viajante_de_comercio.ts` | `O(n · n!)` en el peor caso |
+| `distancia_manhattan` | `tsp.ts` | O(1) |
+| `coordenadas_casilla` | `tsp.ts` | O(1) |
+| `nombre_casilla` | `tsp.ts` | O(1) |
+| `validar_instancia` | `tsp.ts` | O(n) esperado |
+| `calcular_distancia_ruta` | `tsp.ts` | O(n) |
+| `verificar_resultado` | `tsp.ts` | O(n) esperado |
+| `construir_matriz_adyacencia` | Ambos algoritmos | O(V²) |
+| `calcular_mst` | `algoritmo_comunidad.ts` | O(n²) |
+| `calcular_cota_inferior` | `algoritmo_comunidad.ts` | O(n²) |
+| `explorar` | `algoritmo_comunidad.ts` | O(n² · n!) global |
+| `resolver_backtracking_comunidad` | `algoritmo_comunidad.ts` | O(n² · n!) |
+| `explorar` | `viajante_de_comercio.ts` | O(n · n!) global |
+| `resolver_backtracking_exhaustivo` | `viajante_de_comercio.ts` | O(n · n!) |
 
-La complejidad depende de `n`, la cantidad de destinos. El tamaño del tablero determina las casillas disponibles y las distancias, pero no aumenta directamente el número de estados de Held-Karp ni la cantidad de destinos explorados.
+Las complejidades corresponden al peor caso. La comunidad puede reducir considerablemente el trabajo real mediante las podas, aunque no tiene garantizada una complejidad asintótica menor.
+
+Ambos algoritmos utilizan matrices de adyacencia y requieren O(n²) de espacio auxiliar.
 
 ## Verificación
 
@@ -88,58 +124,77 @@ La complejidad depende de `n`, la cantidad de destinos. El tamaño del tablero d
 
 Una ruta válida no implica que sea óptima. La optimalidad se garantiza únicamente cuando la búsqueda termina.
 
+Las pruebas automatizadas comprueban:
+- Conversión de coordenadas y distancia Manhattan.
+- Validaciones de las instancias.
+- Validez de las rutas.
+- Coincidencia de resultados óptimos.
+- Funcionamiento de la poda MST.
+- Exploración exhaustiva de nuestro algoritmo.
+- Comportamiento al alcanzar el límite de tiempo.
+
 ## Experimentación
 
 Ejecutar desde `algoritmos/`:
 
 ```bash
 npm run test:tsp
-node --experimental-strip-types tsp/benchmark.ts
+npm run benchmark:tsp
 ```
 
-El benchmark compara ambos algoritmos con las mismas instancias.
+El benchmark utiliza las mismas instancias para ambos algoritmos.
 
 | Parámetro | Configuración |
 |---|---:|
 | Tableros | 6×6 a 10×10 |
 | Destinos | 0 a 12 |
-| Semillas | 3 |
-| Repeticiones por instancia | 3 |
-| Límite por ejecución | 25 segundos |
-| Instancias únicas | 195 |
-| Ejecuciones previstas | 1,170 |
-| Comparaciones previstas | 585 |
+| Semilla | 2026 |
+| Instancias por combinación | 3 |
+| Combinaciones | 65 |
+| Instancias totales | 195 |
+| Ejecuciones de algoritmos | 390 |
+| Límite por ejecución | 500 ms |
 
-Si una ejecución supera los 25 segundos, se registra como `POSPUESTA` y se omiten las repeticiones restantes de ese algoritmo para esa instancia. Las medianas se calculan solo con ejecuciones que completaron la búsqueda.
+Las tres instancias de cada combinación se generan consecutivamente mediante un generador pseudoaleatorio determinista. Cada instancia se entrega a ambos algoritmos.
+
+El orden de ejecución se alterna para reducir el sesgo de ejecutar siempre el mismo algoritmo primero.
+
+Si una ejecución supera los 500 ms, se registra como incompleta. Su ruta es válida, pero no se garantiza que sea óptima.
 
 ### Resultados del benchmark
 
-- Ejecuciones realizadas: **1,170**.
-- Óptimos demostrados: **1,170**.
-- Ejecuciones pospuestas: **0**.
-- Rutas válidas: **1,170**.
-- Comparaciones completas: **585**.
-- Resultados coincidentes: **585/585**.
+- Instancias evaluadas: 195.
+- Ejecuciones de la comunidad completas: 195.
+- Ejecuciones nuestras completas: 150.
+- Ejecuciones nuestras pospuestas: 45.
+- Comparaciones con ambos óptimos demostrados: 150.
+- Resultados coincidentes: 150/150.
 
-Medianas con 12 destinos:
+Las 45 ejecuciones pospuestas de nuestro algoritmo corresponden a instancias de 10, 11 y 12 destinos.
 
-| Tablero | Held-Karp | Ramificación y Poda |
-|---|---:|---:|
-| 6×6 | 22.740 ms | 201.305 ms |
-| 7×7 | 22.360 ms | 850.591 ms |
-| 8×8 | 22.632 ms | 420.621 ms |
-| 9×9 | 22.486 ms | 978.605 ms |
-| 10×10 | 22.491 ms | 606.317 ms |
+La comunidad completó las 195 instancias dentro del límite establecido. Su mayor tiempo observado en la consola fue de aproximadamente 8.2 ms.
 
 ### Análisis
-Ambos algoritmos encontraron la misma distancia óptima en todas las comparaciones. Held-Karp presentó menores medianas con 8 a 12 destinos. Nuestro algoritmo puede ser competitivo en instancias pequeñas, pero su búsqueda puede crecer considerablemente al aumentar los destinos.
 
-El tamaño del tablero no determina por sí solo el tiempo: la distribución de las ubicaciones influye en las podas de nuestro algoritmo. Los tiempos corresponden al equipo y las instancias utilizadas; no representan una garantía para todos los casos.
+Los resultados muestran una diferencia considerable entre ambos algoritmos.
+
+Nuestro algoritmo comienza a incrementar considerablemente su tiempo de ejecución al aumentar los destinos, debido a que explora todas las permutaciones posibles.
+
+El algoritmo de la comunidad reduce la cantidad de alternativas mediante Ramificación y Poda. La cota inferior MST permite descartar recorridos que no pueden mejorar la mejor solución conocida.
+
+Ambos algoritmos encontraron exactamente la misma distancia óptima en las 150 instancias en las que los dos terminaron.
+
+En las 45 instancias restantes, nuestro algoritmo alcanzó el límite de tiempo y no pudo demostrar el óptimo.
+
+Los contadores `pasos` representan llamadas recursivas, pero no contabilizan todo el trabajo interno del cálculo MST. Por ello, no deben interpretarse como unidades equivalentes de trabajo entre ambos algoritmos.
+
+Los resultados corresponden a las instancias y al equipo utilizados. No constituyen una garantía de rendimiento para cualquier distribución de destinos.
 
 ## Archivos
+
 - `tsp.ts`: modelo, distancias y validaciones.
-- `algoritmo_comunidad.ts`: Held-Karp.
-- `viajante_de_comercio.ts`: Ramificación y Poda.
+- `algoritmo_comunidad.ts`: Backtracking con Ramificación y Poda.
+- `viajante_de_comercio.ts`: Backtracking exhaustivo.
 - `pruebas.test.ts`: pruebas automatizadas.
-- `benchmark.ts`: ejecución y comparación.
+- `benchmark.ts`: generación de instancias y comparación.
 - `benchmark.csv`: resultados detallados.
