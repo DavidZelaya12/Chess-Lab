@@ -1,6 +1,8 @@
 
 import { isDarkSquare } from '../../lib/chess'
-import { nombre_casilla } from '../../../../algoritmos/tsp/tsp'
+import { coordenadas_casilla, nombre_casilla } from '../../../../algoritmos/tsp/tsp'
+
+const DURACION_TRAMO_MS = 240
 
 type TspDynamicBoardProps = {
   inicio: number
@@ -63,7 +65,7 @@ export function TspDynamicBoard({
       <div
         role="group"
         aria-label={label}
-        className="grid aspect-square w-full select-none overflow-hidden rounded"
+        className="relative isolate grid aspect-square w-full select-none overflow-hidden rounded"
         style={{
           gridTemplateColumns: `repeat(${dimension}, minmax(0, 1fr))`,
           gridTemplateRows: `repeat(${dimension}, minmax(0, 1fr))`,
@@ -92,7 +94,7 @@ export function TspDynamicBoard({
                   <span
                     aria-hidden="true"
                     className={[
-                      'absolute left-[6%] top-[3%]',
+                      'absolute left-[6%] top-[3%] z-10',
                       'text-[clamp(7px,1.6vw,11px)] font-bold leading-none',
                       dark ? 'text-board-light' : 'text-board-dark',
                     ].join(' ')}
@@ -105,7 +107,7 @@ export function TspDynamicBoard({
                   <span
                     aria-hidden="true"
                     className={[
-                      'absolute bottom-[3%] right-[6%]',
+                      'absolute bottom-[3%] right-[6%] z-10',
                       'text-[clamp(7px,1.6vw,11px)] font-bold leading-none',
                       dark ? 'text-board-light' : 'text-board-dark',
                     ].join(' ')}
@@ -154,16 +156,15 @@ export function TspDynamicBoard({
                   esInicio
                     ? ', inicio'
                     : esDestino
-                      ? ', destino'
+                      ? `, destino${ruta ? `, visita ${ordenVisita}` : ''}`
                       : ''
                 }`}
                 aria-pressed={esInicio || esDestino}
                 onClick={() => onSquareClick(casilla)}
                 className={[
                   squareClass,
-                  'cursor-pointer transition-[filter]',
-                  'hover:brightness-95',
-                  'focus-visible:z-10 focus-visible:outline-offset-[-3px]',
+                  'cursor-pointer before:absolute before:inset-0 before:transition-colors',
+                  'hover:before:bg-black/5 focus-visible:outline-offset-[-3px]',
                 ].join(' ')}
               >
                 {content}
@@ -171,7 +172,46 @@ export function TspDynamicBoard({
             )
           }),
         )}
+
+        {ruta && orden.length > 1 && (
+          <TspRouteTrace orden={orden} dimension={dimension} />
+        )}
       </div>
     </div>
+  )
+}
+
+function TspRouteTrace({ orden, dimension }: { orden: number[]; dimension: number }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox={`0 0 ${dimension} ${dimension}`}
+      className="pointer-events-none absolute inset-0 z-[1] size-full"
+      fill="none"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {orden.slice(1).map((destino, index) => {
+        const origen = orden[index]
+        const desde = coordenadas_casilla(origen, dimension)
+        const hasta = coordenadas_casilla(destino, dimension)
+        // Un recorrido Manhattan posible entre estos dos destinos.
+        const tramo = `M ${desde.columna + 0.5} ${desde.fila + 0.5} H ${hasta.columna + 0.5} V ${hasta.fila + 0.5}`
+
+        return (
+          <g
+            key={`${origen}-${destino}`}
+            className="motion-safe:[stroke-dasharray:1_1] motion-safe:animate-[arrow-draw_linear_both]"
+            style={{
+              animationDelay: `${index * DURACION_TRAMO_MS}ms`,
+              animationDuration: `${DURACION_TRAMO_MS}ms`,
+            }}
+          >
+            <path d={tramo} pathLength={1} className="stroke-board-light" strokeWidth={0.22} />
+            <path d={tramo} pathLength={1} className="stroke-on-primary" strokeWidth={0.12} />
+          </g>
+        )
+      })}
+    </svg>
   )
 }

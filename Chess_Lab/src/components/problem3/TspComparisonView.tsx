@@ -169,8 +169,8 @@ export function TspComparisonView({
       </ul>
 
       <p className="text-body-sm text-text-muted">
-        En los tableros, I representa el inicio y el regreso; los números
-        indican el orden en que se visitan los destinos.
+        La línea se traza desde I (inicio) hasta el último destino. Los números
+        indican el orden de visita de cada algoritmo.
       </p>
 
       <p className="text-body-sm text-text-muted">
