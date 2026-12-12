@@ -4,6 +4,7 @@ import { resolver_dsatur } from './algoritmo_comunidad.ts'
 import { resolver_por_grupos } from './coloracion_grafos.ts'
 import {
   clique_golosa,
+  clique_reinas,
   construir_grafo_aleatorio,
   construir_grafo_reinas,
   verificar_coloracion,
@@ -73,7 +74,11 @@ for (let i = 0; i < 20; i++) {
 }
 
 for (const instancia of instancias) {
-  const cota = clique_golosa(instancia.grafo).length
+  const clique =
+    instancia.familia === 'reinas'
+      ? clique_reinas(instancia.grafo, Number(instancia.n))
+      : clique_golosa(instancia.grafo)
+  const cota = clique.length
   for (const [algoritmo, resolver] of Object.entries(ALGORITMOS)) {
     const resultado = resolver(instancia.grafo)
     if (!verificar_coloracion(instancia.grafo, resultado.colores).valida) {

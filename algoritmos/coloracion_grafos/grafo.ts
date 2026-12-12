@@ -139,3 +139,14 @@ export function clique_golosa(grafo: Grafo): number[] {
   }
   return clique
 }
+
+/**
+ * Cota inferior para el grafo de las reinas n×n: las n casillas de una fila se
+ * atacan entre sí, así que ninguna coloración usa menos de n colores. Devuelve
+ * la clique más grande entre esa fila y la golosa.
+ */
+export function clique_reinas(grafo: Grafo, n: number): number[] {
+  const fila = Array.from({ length: n }, (_, columna) => columna)
+  const golosa = clique_golosa(grafo)
+  return golosa.length > fila.length ? golosa : fila
+}

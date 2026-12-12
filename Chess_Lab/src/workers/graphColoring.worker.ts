@@ -2,7 +2,7 @@
 import { resolver_dsatur } from '../../../algoritmos/coloracion_grafos/algoritmo_comunidad.ts'
 import { resolver_por_grupos } from '../../../algoritmos/coloracion_grafos/coloracion_grafos.ts'
 import {
-  clique_golosa,
+  clique_reinas,
   construir_grafo_reinas,
   verificar_coloracion,
 } from '../../../algoritmos/coloracion_grafos/grafo.ts'
@@ -27,7 +27,7 @@ scope.onmessage = (event: MessageEvent<SolveRequest>) => {
     construccionMs: performance.now() - inicio,
   })
 
-  const cotaInferior = clique_golosa(grafo).length
+  const cotaInferior = clique_reinas(grafo, n).length
   const resolver = { dsatur: resolver_dsatur, por_grupos: resolver_por_grupos }
 
   for (const algoritmo of ALGORITHMS) {

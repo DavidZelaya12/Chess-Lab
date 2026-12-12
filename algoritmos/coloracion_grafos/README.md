@@ -34,7 +34,7 @@ const grafo = construir_grafo_reinas(8) // o construir_grafo_aleatorio(V, p, sem
 const r = resolver_por_grupos(grafo) // o resolver_dsatur(grafo)
 // r.colores[v], r.numColores, r.tiempoMs
 verificar_coloracion(grafo, r.colores) // { valida, conflictos, sinColor }
-clique_golosa(grafo).length // cota inferior
+clique_reinas(grafo, 8).length // cota inferior en reinas (clique_golosa en otros grafos)
 ```
 
 ## Algoritmos
@@ -72,6 +72,10 @@ distintos. `clique_golosa` busca una: empieza en el vértice de mayor grado y
 agrega el candidato de mayor grado que sea vecino de todos los elegidos. No
 colorea nada; solo sirve para medir.
 
+En el grafo de las reinas la golosa encuentra cliques de 4 o 5 casillas, aunque
+una fila ya es una clique de n. Por eso la app y el benchmark usan
+`clique_reinas`, que devuelve la mayor entre la fila y la golosa.
+
 Si un resultado usa **tantos colores como la cota**, es óptimo. Si usa más, no
 queda demostrado nada: puede que el algoritmo esté lejos o que la cota sea débil.
 
@@ -86,6 +90,7 @@ coloración es O(V + E).
 | `construir_grafo_aleatorio(V, p, semilla)` | O(V²) |
 | `verificar_coloracion` | O(V + E) |
 | `clique_golosa` | O(V² + E) |
+| `clique_reinas` | O(V² + E) |
 | `resolver_dsatur` | O(V² + E) |
 | `resolver_por_grupos` | Peor caso O(V·(V + E)) = O(V³); mejor caso O(V²) |
 

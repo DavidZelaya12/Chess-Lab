@@ -4,6 +4,7 @@ import { resolver_dsatur } from './algoritmo_comunidad.ts'
 import { resolver_por_grupos } from './coloracion_grafos.ts'
 import {
   clique_golosa,
+  clique_reinas,
   construir_grafo,
   construir_grafo_aleatorio,
   construir_grafo_reinas,
@@ -103,4 +104,19 @@ test('el validador detecta conflictos y vértices sin color', () => {
     sinColor: [2],
   })
   assert.equal(verificar_coloracion(g, [1, 2]).valida, false)
+})
+
+test('cota de reinas: una fila obliga a usar al menos n colores', () => {
+  for (let n = 5; n <= 10; n++) {
+    const g = construir_grafo_reinas(n)
+    const q = clique_reinas(g, n)
+    assert.equal(q.length, n, `n=${n}`)
+    for (const u of q) for (const v of q) if (u !== v) assert.ok(g.vecinos[u].includes(v))
+  }
+})
+
+test('cota de reinas en 3×3: conserva la clique golosa si es mayor que la fila', () => {
+  const g = construir_grafo_reinas(3)
+  assert.equal(clique_reinas(g, 3).length, clique_golosa(g).length)
+  assert.equal(clique_golosa(g).length, 4)
 })
