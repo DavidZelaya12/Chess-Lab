@@ -25,7 +25,6 @@ type ControlsPanelProps = {
   onReset: () => void
 }
 
-/** Parámetros del cálculo y botones para resolver, comparar o cancelar. */
 export function ControlsPanel({
   config,
   status,

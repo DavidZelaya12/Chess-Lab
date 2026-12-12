@@ -12,7 +12,6 @@ export type SolverStatus = 'idle' | 'running' | 'cancelled' | 'error'
 
 type SolverState = {
   status: SolverStatus
-  /** Parámetros a los que pertenecen los resultados (ver `configKey`). */
   key: string | null
   running: Algorithm[]
   graph: GraphStats | null
@@ -21,13 +20,11 @@ type SolverState = {
 
 const INITIAL: SolverState = { status: 'idle', key: null, running: [], graph: null, results: {} }
 
-/** Lanza el problema 2 en un Web Worker y expone su progreso. */
 export function useGraphColoringSolver() {
   const workerRef = useRef<Worker | null>(null)
   const [state, setState] = useState<SolverState>(INITIAL)
   const [clock, setClock] = useState({ start: 0, now: 0 })
 
-  // Cronómetro visible mientras se calcula.
   useEffect(() => {
     if (state.status !== 'running') return
     const id = window.setInterval(
@@ -55,7 +52,6 @@ export function useGraphColoringSolver() {
 
     const running: Algorithm[] = request.modo === 'comparar' ? [...ALGORITHMS] : [request.modo]
     setState((prev) => {
-      // Conserva los resultados de los otros algoritmos si los parámetros no cambiaron.
       const kept = prev.key === key ? { ...prev.results } : {}
       for (const algorithm of running) delete kept[algorithm]
       return { status: 'running', key, running, graph: prev.key === key ? prev.graph : null, results: kept }

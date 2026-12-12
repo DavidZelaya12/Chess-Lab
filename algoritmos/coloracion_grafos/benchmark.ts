@@ -1,20 +1,3 @@
-/**
- * Benchmark de coloración de grafos: corre DSATUR (comunidad) y la coloración
- * por grupos (nuestro) sobre las mismas instancias y guarda los resultados en
- * `benchmark.csv`.
- *
- * Instancias: grafos de reinas n = 5..10 y grafos aleatorios G(V, p) con varias
- * semillas.
- *
- * Cota inferior: tamaño de una clique golosa. Si un algoritmo usa justo esos
- * colores, su resultado queda demostrado como óptimo.
- *
- * Comprobaciones: toda coloración pasa por el validador y ninguna puede usar
- * menos colores que la cota inferior.
- *
- * Uso (Node 22.18+ ejecuta TypeScript directamente), desde la raíz del repo:
- *   node algoritmos/coloracion_grafos/benchmark.ts
- */
 import { writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { resolver_dsatur } from './algoritmo_comunidad.ts'
@@ -85,8 +68,6 @@ const columnas = [
 ]
 const filas: string[] = [columnas.join(',')]
 
-// Calentamiento: las primeras llamadas incluyen la compilación de Node y
-// saldrían injustamente lentas en la primera instancia.
 for (let i = 0; i < 20; i++) {
   for (const resolver of Object.values(ALGORITMOS)) resolver(construir_grafo_reinas(6))
 }

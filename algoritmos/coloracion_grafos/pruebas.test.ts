@@ -1,10 +1,3 @@
-/**
- * Pruebas de la coloración de grafos. Usan el módulo de pruebas incluido en
- * Node (`node:test`), así que no hace falta instalar nada.
- *
- * Uso, desde algoritmos/:
- *   npm run test:coloracion
- */
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { resolver_dsatur } from './algoritmo_comunidad.ts'
@@ -19,7 +12,6 @@ import {
   type ResultadoColoracion,
 } from './grafo.ts'
 
-/** Toda coloración que devuelva cualquier algoritmo tiene que ser propia. */
 function comprobar<T extends ResultadoColoracion>(grafo: Grafo, resultado: T): T {
   const v = verificar_coloracion(grafo, resultado.colores)
   assert.deepEqual(v, { valida: true, conflictos: [], sinColor: [] })
@@ -30,7 +22,6 @@ function comprobar<T extends ResultadoColoracion>(grafo: Grafo, resultado: T): T
 const dsatur = (g: Grafo) => comprobar(g, resolver_dsatur(g))
 const grupos = (g: Grafo) => comprobar(g, resolver_por_grupos(g))
 
-/** Grafo desde pares de letras: A=0, B=1, … (el índice decide el último desempate). */
 function grafoDeLetras(V: number, pares: string): Grafo {
   const indice = (letra: string) => letra.charCodeAt(0) - 'A'.charCodeAt(0)
   return construir_grafo(
@@ -52,13 +43,11 @@ test('por grupos: un camino usa 2 colores', () => {
 
 test('por grupos: triángulo 3, y reinas 3×3 válida', () => {
   assert.equal(grupos(grafoDeLetras(3, 'AB BC AC')).numColores, 3)
-  // `grupos` ya pasa el resultado por el validador.
   grupos(construir_grafo_reinas(3))
 })
 
 test('referencia en reinas 5×5 a 10×10', () => {
   const casos = [
-    // n, DSATUR, por grupos
     [5, 5, 5],
     [6, 9, 8],
     [7, 11, 9],
@@ -80,7 +69,6 @@ test('por grupos: grafo vacío, sin aristas y completo', () => {
 })
 
 test('grafo de reinas: vértices y aristas', () => {
-  // 3×3: las casillas que no se atacan son las 8 parejas a salto de caballo.
   const g = construir_grafo_reinas(3)
   assert.equal(g.vecinos.length, 9)
   assert.equal(g.aristas, 36 - 8)
@@ -90,8 +78,6 @@ test('grafo de reinas: vértices y aristas', () => {
 test('la clique golosa es una clique', () => {
   const g = construir_grafo_reinas(6)
   const q = clique_golosa(g)
-  // En 6×6 la regla golosa se queda en el bloque central 2×2: 4 casillas,
-  // menos que una fila (6). Es una cota válida, pero no la mejor posible.
   assert.deepEqual(q, [14, 15, 20, 21])
   for (const u of q) for (const v of q) if (u !== v) assert.ok(g.vecinos[u].includes(v))
 })
@@ -103,7 +89,6 @@ test('grafos aleatorios: reproducibles y coloraciones propias', () => {
   assert.equal(construir_grafo_aleatorio(10, 1, 1).aristas, 45)
   for (let semilla = 1; semilla <= 5; semilla++) {
     const g = construir_grafo_aleatorio(40, 0.5, semilla)
-    // Ningún algoritmo puede bajar de la cota inferior.
     const cota = clique_golosa(g).length
     assert.ok(dsatur(g).numColores >= cota)
     assert.ok(grupos(g).numColores >= cota)

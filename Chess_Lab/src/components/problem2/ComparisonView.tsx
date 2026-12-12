@@ -17,11 +17,9 @@ type ComparisonViewProps = {
   running: Algorithm[]
 }
 
-/** Los dos algoritmos sobre el mismo tablero: tableros y tabla resumen. */
 export function ComparisonView({ n, results, running }: ComparisonViewProps) {
   const done = ALGORITHMS.flatMap((id) => results[id] ?? [])
   const fewest = done.length > 0 ? Math.min(...done.map((r) => r.numColores)) : null
-  // La leyenda común sale de la solución que más colores usa.
   const widest = done.reduce<ColoringResult | null>((a, b) => (!a || b.numColores > a.numColores ? b : a), null)
 
   const rows: { label: string; cell: (result: ColoringResult) => ReactNode }[] = [

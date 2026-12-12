@@ -1,7 +1,3 @@
-/**
- * Puente entre la UI y los algoritmos del problema 2, que viven aislados (sin
- * UI) en `algoritmos/coloracion_grafos/`.
- */
 import type {
   ResultadoColoracion,
   VerificacionColoracion,
@@ -10,10 +6,6 @@ import type {
 export type { VerificacionColoracion }
 export { nombre_casilla } from '../../../algoritmos/conjunto_independiente/conjunto_independiente.ts'
 
-/**
- * - dsatur: DSATUR (Brélaz), la referencia de la comunidad.
- * - por_grupos: nuestro algoritmo, que arma un color completo cada vez.
- */
 export type Algorithm = 'dsatur' | 'por_grupos'
 export type SolveMode = Algorithm | 'comparar'
 
@@ -22,16 +14,13 @@ export const ALGORITHM_INFO: Record<Algorithm, { name: string; detail: string }>
   por_grupos: { name: 'Por grupos', detail: 'Nuestro algoritmo: arma un color completo cada vez · O(V³)' },
 }
 
-/** Orden de ejecución, de los botones y de las columnas. */
 export const ALGORITHMS: Algorithm[] = ['dsatur', 'por_grupos']
 
 export type ColoringResult = ResultadoColoracion & {
-  /** Tamaño de una clique del grafo: ninguna coloración usa menos colores. */
   cotaInferior: number
   verificacion: VerificacionColoracion
 }
 
-/** El óptimo queda demostrado cuando los colores alcanzan la cota inferior. */
 export function isOptimal(result: ColoringResult): boolean {
   return result.numColores === result.cotaInferior
 }
@@ -51,19 +40,10 @@ export type SolveMessage =
   | { type: 'resultado'; algoritmo: Algorithm; resultado: ColoringResult }
   | { type: 'fin' }
 
-/**
- * Identifica los parámetros de un cálculo para saber si sus resultados siguen
- * vigentes. El algoritmo no entra: cada uno guarda su propio resultado.
- */
 export function configKey({ n }: Config): string {
   return String(n)
 }
 
-/**
- * Paleta de las clases de color: tonos separados y, para cada uno, el texto
- * (claro u oscuro) que se lee encima. El número de la casilla evita depender
- * solo del color.
- */
 const PALETTE: { background: string; text: string }[] = [
   { background: '#f2c14e', text: '#14120f' },
   { background: '#2f6fdf', text: '#ffffff' },
@@ -83,7 +63,6 @@ const PALETTE: { background: string; text: string }[] = [
   { background: '#9a9a9a', text: '#14120f' },
 ]
 
-/** Estilo del color número `color` (desde 1). Si hubiera más de 16, se repite. */
 export function colorStyle(color: number): { backgroundColor: string; color: string } {
   const { background, text } = PALETTE[(color - 1) % PALETTE.length]
   return { backgroundColor: background, color: text }

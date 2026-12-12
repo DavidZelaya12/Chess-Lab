@@ -1,7 +1,6 @@
 import { useRef } from 'react'
 import { Icon } from '../ui/Icon'
 
-/** “¿Cómo funciona?”: el modelo del problema en un diálogo nativo (foco, Esc, clic fuera). */
 export function ModelDialog() {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const close = () => dialogRef.current?.close()

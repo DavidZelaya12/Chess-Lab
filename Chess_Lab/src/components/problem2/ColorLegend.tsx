@@ -2,11 +2,9 @@ import { colorStyle } from '../../lib/graphColoring'
 
 type ColorLegendProps = {
   colores: number[]
-  /** Muestra cuántas casillas lleva cada color (solo tiene sentido con un tablero). */
   counted?: boolean
 }
 
-/** Leyenda: cada color usado y, si se pide, cuántas casillas lo llevan. */
 export function ColorLegend({ colores, counted = true }: ColorLegendProps) {
   const counts = new Map<number, number>()
   for (const color of colores) counts.set(color, (counts.get(color) ?? 0) + 1)

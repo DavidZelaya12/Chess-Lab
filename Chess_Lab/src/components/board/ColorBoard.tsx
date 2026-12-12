@@ -4,17 +4,14 @@ import { colorStyle, nombre_casilla } from '../../lib/graphColoring'
 
 type ColorBoardProps = {
   n: number
-  /** colores[casilla] desde 1; null si todavía no hay solución (tablero vacío). */
   colores: number[] | null
   label: string
   className?: string
 }
 
-/** Tablero n×n pintado según una coloración, con el número del color en cada casilla. */
 export function ColorBoard({ n, colores, label, className }: ColorBoardProps) {
   return (
     <div className={cn('rounded-xl bg-surface-container-high p-1.5 sm:p-2', className)}>
-      {/* Contenedor de tamaño: la letra escala con el tablero, grande o en miniatura. */}
       <div className="[container-type:inline-size]">
         <div
           role="group"

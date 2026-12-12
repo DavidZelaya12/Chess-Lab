@@ -25,14 +25,11 @@ type View = 'uno' | 'comparar'
 export function Problem2Page({ problem }: { problem: Problem }) {
   useDocumentTitle(problem.name)
 
-  // La versión va en la clave: una configuración guardada con los algoritmos
-  // anteriores no se debe reutilizar.
   const [config, setConfig] = useSessionState<Config>('cal:p2:config:v2', DEFAULT_CONFIG)
   const [view, setView] = useState<View>('uno')
   const solver = useGraphColoringSolver()
   const asideRef = useRef<HTMLElement>(null)
 
-  // Al terminar un cálculo, la barra lateral de escritorio baja hasta las estadísticas.
   useEffect(() => {
     const aside = asideRef.current
     if (solver.status !== 'idle' || solver.key === null || !aside) return
@@ -40,7 +37,6 @@ export function Problem2Page({ problem }: { problem: Problem }) {
   }, [solver.status, solver.key])
 
   const { n, algoritmo } = config
-  // Los resultados solo valen para los parámetros con los que se calcularon.
   const key = configKey(config)
   const current = solver.key === key
   const results = current ? solver.results : {}
@@ -51,7 +47,6 @@ export function Problem2Page({ problem }: { problem: Problem }) {
 
   const change = (changes: Partial<Config>) => {
     setConfig((c) => ({ ...c, ...changes }))
-    // Elegir un algoritmo vuelve a la vista de un solo tablero.
     if (changes.algoritmo) setView('uno')
   }
 

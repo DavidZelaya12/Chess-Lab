@@ -14,7 +14,6 @@ type ResultsPanelProps = {
   pending: boolean
 }
 
-/** Estadísticas de la solución que se ve en el tablero. */
 export function ResultsPanel({ algorithm, result, pending }: ResultsPanelProps) {
   return (
     <section aria-labelledby="results-title" className="flex flex-col gap-3 rounded-xl bg-surface-card p-3">
@@ -58,7 +57,6 @@ function Stat({ label, value, note }: { label: string; value: string; note?: str
   )
 }
 
-/** Resultado del validador: la coloración debe ser propia. */
 function Validation({ result }: { result: ColoringResult }) {
   const { valida, conflictos, sinColor } = result.verificacion
   return (
