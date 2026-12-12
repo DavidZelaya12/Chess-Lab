@@ -1,101 +1,22 @@
+/* Backtracking exhaustivo 
 
-/**
- * =============================================================================
- *  PROBLEMA 3 · Nuestro algoritmo: BACKTRACKING EXHAUSTIVO
- * =============================================================================
- *
- *  IDEA GENERAL:
- *  - Construye recorridos mediante búsqueda recursiva.
- *  - Prueba cada destino que todavía no ha sido visitado.
- *  - Al terminar una rama, retrocede para probar otra alternativa.
- *  - Evalúa todas las permutaciones posibles de los destinos.
- *
- *  DEFINICIÓN DE TAMAÑOS:
- *  - V = cantidad total de vértices: inicio + destinos.
- *  - n = cantidad de destinos, sin contar el inicio.
- *  - Por tanto, V = n + 1.
- *
- *  ESTRUCTURA DE DATOS:
- *  - Utiliza una matriz de adyacencia ponderada de V × V.
- *  - Construir la matriz: O(V²) tiempo y O(V²) espacio.
- *  - Consultar matriz[i][j]: O(1) tiempo.
- *
- *  COMPLEJIDAD:
- *  - La búsqueda genera todas las permutaciones: n! hojas.
- *  - Cada estado revisa hasta n destinos.
- *  - Peor caso: O(n · n!).
- *  - Espacio auxiliar: O(n²) para la matriz y O(n) para la recursión.
- *
- *  TABLERO Y EJECUCIÓN:
- *  - Admite tableros desde 6×6 hasta 10×10 y de 0 a 12 destinos.
- *  - Puede recibir un límite de tiempo mediante las opciones.
- *  - Si alcanza el límite, devuelve la mejor ruta completa encontrada;
- *    si todavía no encontró una, devuelve una ruta válida de respaldo.
- * =============================================================================
- */
+- Construye recorridos mediante búsqueda recursiva.
+- Prueba cada destino que todavía no ha sido visitado.
+- Al terminar una rama, retrocede para probar otra alternativa.
+- Evalúa todas las permutaciones posibles de los destinos.
 
-import {
-  exigir_instancia_valida,
-  obtener_tamano_tablero,
+- V = cantidad total de vértices: inicio + destinos.
+- n = cantidad de destinos, sin contar el inicio.
+- Por tanto, V = n + 1.
+
+*/
+
+import { exigir_instancia_valida, construir_matriz_adyacencia, 
   type InstanciaTSP,
   type ResultadoTSP,
 } from './tsp.ts'
 
-/** Matriz ponderada: matriz[i][j] contiene la distancia entre vértices. */
-type MatrizAdyacencia = number[][]
-
 /**
- * Calcula la distancia Manhattan sin utilizar funciones del otro algoritmo.
- * Esta independencia permite que cada implementación construya su matriz.
- */
-function costo_arista_propia(
-  origen: number,
-  destino: number,
-  tamanoTablero: number,
-): number {
-  const filaOrigen = Math.floor(origen / tamanoTablero)
-  const columnaOrigen = origen % tamanoTablero
-  const filaDestino = Math.floor(destino / tamanoTablero)
-  const columnaDestino = destino % tamanoTablero
-
-  return (
-    Math.abs(filaOrigen - filaDestino) +
-    Math.abs(columnaOrigen - columnaDestino)
-  )
-}
-
-/** Construye la matriz de adyacencia propia del algoritmo exhaustivo. */
-function construir_matriz_adyacencia(
-  instancia: InstanciaTSP,
-): MatrizAdyacencia {
-  const vertices = [instancia.inicio, ...instancia.destinos]
-  const tamanoTablero = obtener_tamano_tablero(instancia)
-  const cantidadVertices = vertices.length
-
-  const matriz: MatrizAdyacencia = Array.from(
-    { length: cantidadVertices },
-    () => Array<number>(cantidadVertices).fill(0),
-  )
-
-  for (let i = 0; i < cantidadVertices; i++) {
-    for (let j = i + 1; j < cantidadVertices; j++) {
-      const distancia = costo_arista_propia(
-        vertices[i],
-        vertices[j],
-        tamanoTablero,
-      )
-
-      matriz[i][j] = distancia
-      matriz[j][i] = distancia
-    }
-  }
-
-  return matriz
-}
-
-/**
- * Resuelve el TSP mediante Backtracking exhaustivo.
- *
  * Cada llamada agrega un destino no visitado, explora la continuación y
  * después deshace la selección. No existe ninguna condición de poda:
  * todas las permutaciones se evalúan cuando la búsqueda termina.

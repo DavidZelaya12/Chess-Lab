@@ -177,11 +177,50 @@ export function TspDynamicBoard({
           <TspRouteTrace orden={orden} dimension={dimension} />
         )}
       </div>
+
+      {ruta && orden.length > 1 && (
+        <div
+          role="group"
+          aria-label="Leyenda del recorrido"
+          className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 pt-2 text-[11px] text-text-muted"
+        >
+          <span className="inline-flex items-center gap-1.5">
+            <span className="relative inline-flex h-2.5 w-5 items-center">
+              <span className="absolute inset-x-0 h-[3px] rounded bg-board-light" />
+              <span className="absolute inset-x-0 h-[1.5px] rounded bg-on-primary" />
+            </span>
+            Recorrido de ida
+          </span>
+
+          <span className="inline-flex items-center gap-1.5">
+            <span className="relative inline-flex h-2.5 w-5 items-center">
+              <span className="absolute inset-x-0 h-[3px] rounded bg-board-light" />
+              <span className="absolute inset-x-0 h-[1.5px] rounded bg-danger" />
+            </span>
+            Regreso al inicio
+          </span>
+        </div>
+      )}
     </div>
   )
 }
 
-function TspRouteTrace({ orden, dimension }: { orden: number[]; dimension: number }) {
+function TspRouteTrace({
+  orden,
+  dimension,
+}: {
+  orden: number[]
+  dimension: number
+}) {
+  // El último destino se conecta nuevamente con la casilla inicial.
+  const ultimoDestino = orden[orden.length - 1]
+  const casillaInicio = orden[0]
+
+  const desdeRegreso = coordenadas_casilla(ultimoDestino, dimension)
+  const hastaRegreso = coordenadas_casilla(casillaInicio, dimension)
+
+  const tramoRegreso = `M ${desdeRegreso.columna + 0.5} ${desdeRegreso.fila + 0.5} H ${hastaRegreso.columna + 0.5} V ${hastaRegreso.fila + 0.5}`
+
   return (
     <svg
       aria-hidden="true"
@@ -191,11 +230,13 @@ function TspRouteTrace({ orden, dimension }: { orden: number[]; dimension: numbe
       strokeLinecap="round"
       strokeLinejoin="round"
     >
+      {/* Recorrido desde el inicio hasta el último destino. */}
       {orden.slice(1).map((destino, index) => {
         const origen = orden[index]
         const desde = coordenadas_casilla(origen, dimension)
         const hasta = coordenadas_casilla(destino, dimension)
-        // Un recorrido Manhattan posible entre estos dos destinos.
+
+        // Un recorrido Manhattan posible entre estas dos casillas.
         const tramo = `M ${desde.columna + 0.5} ${desde.fila + 0.5} H ${hasta.columna + 0.5} V ${hasta.fila + 0.5}`
 
         return (
@@ -207,11 +248,45 @@ function TspRouteTrace({ orden, dimension }: { orden: number[]; dimension: numbe
               animationDuration: `${DURACION_TRAMO_MS}ms`,
             }}
           >
-            <path d={tramo} pathLength={1} className="stroke-board-light" strokeWidth={0.22} />
-            <path d={tramo} pathLength={1} className="stroke-on-primary" strokeWidth={0.12} />
+            <path
+              d={tramo}
+              pathLength={1}
+              className="stroke-board-light"
+              strokeWidth={0.22}
+            />
+
+            <path
+              d={tramo}
+              pathLength={1}
+              className="stroke-on-primary"
+              strokeWidth={0.12}
+            />
           </g>
         )
       })}
+
+      {/* Regreso desde el último destino hasta el inicio, en rojo. */}
+      <g
+        className="motion-safe:[stroke-dasharray:1_1] motion-safe:animate-[arrow-draw_linear_both]"
+        style={{
+          animationDelay: `${(orden.length - 1) * DURACION_TRAMO_MS}ms`,
+          animationDuration: `${DURACION_TRAMO_MS}ms`,
+        }}
+      >
+        <path
+          d={tramoRegreso}
+          pathLength={1}
+          className="stroke-board-light"
+          strokeWidth={0.22}
+        />
+
+        <path
+          d={tramoRegreso}
+          pathLength={1}
+          className="stroke-danger"
+          strokeWidth={0.12}
+        />
+      </g>
     </svg>
   )
 }
